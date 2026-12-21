@@ -1,0 +1,20 @@
+# Clang 18 (Ubuntu 24.04's own, the major version the developer container uses) and its sanitizer runtime
+# (libclang-rt-18-dev), whatever else the runner image carries, with `clang` and `clang++` on PATH pointing at it so a
+# runner-image update cannot change what the sanitizers report.
+# Used by every job that builds with -fsanitize (ci.yml and extended.yml: the ASan + UBSan suite; fuzz.yml:
+# libFuzzer). Debian/Ubuntu runners only.
+
+name: Set up Clang
+description: Clang and its matching sanitizer runtime installed.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Clang and its sanitizer runtimes
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends clang-18 libclang-rt-18-dev
+        sudo ln -sf "$(command -v clang-18)" /usr/local/bin/clang
+        sudo ln -sf "$(command -v clang++-18)" /usr/local/bin/clang++
+        clang --version | head -1

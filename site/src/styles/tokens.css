@@ -1,0 +1,57 @@
+/* Design tokens. Dark is the brand (it matches the board); light follows the system or the toggle
+   (public/theme-init.js always sets data-theme to the resolved theme).
+   The names are the board's theme names, so the page builder's colors read the same as the firmware's. */
+:root {
+  color-scheme: dark;
+  --background: #0b0d14;
+  --surface: #141722;
+  --surface-raised: #1b1f2d;
+  --text-primary: #f2f4fa;
+  --text-secondary: #a3a9bd;
+  --accent: #ffef00;
+  --accent-darker: #ccc000;
+  --accent-lighter: #fff233;
+  --on-accent: #0b0d14;
+  --danger: #fa383e;
+  --warning: #ffba00;
+  --divider: #2a2f42;
+  --link: var(--accent);
+
+  /* Midnight glass: translucent cards over the page glow, with a hairline edge. */
+  --glass: rgb(255 255 255 / 0.05);
+  --glass-hover: rgb(255 255 255 / 0.08);
+  --glass-border: rgb(255 255 255 / 0.12);
+  --glow: rgb(255 225 0 / 0.16);
+  --shadow-float: 0 20px 50px rgb(0 0 0 / 0.55);
+
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --radius: 1rem;
+  --radius-sm: 0.625rem;
+  --gutter: 1rem;
+  --content: 80rem;
+  --prose: 54rem;
+  --header-h: 3.5rem;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f6f6f4;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --text-primary: #17171a;
+  --text-secondary: #55585e;
+  --accent-darker: #c9bb00;
+  --accent-lighter: #fff55c;
+  --on-accent: #17171a;
+  --danger: #c4161c;
+  --warning: #8a5a00;
+  --divider: #d5d7da;
+  --link: #6b5f00;
+  --glass: rgb(255 255 255 / 0.7);
+  --glass-hover: rgb(255 255 255 / 0.95);
+  --glass-border: rgb(0 0 0 / 0.08);
+  --glow: rgb(255 225 0 / 0.25);
+  --shadow-float: 0 20px 50px rgb(0 0 0 / 0.15);
+}

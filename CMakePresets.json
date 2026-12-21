@@ -1,0 +1,52 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "canary-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CANARY_ALLOW_DEBUG": "OFF",
+        "CANARY_STACK_WATERMARK": "OFF",
+        "CANARY_PC_SAMPLE": "OFF",
+        "CANARY_PC_SAMPLE_COUNT": "512",
+        "CANARY_DISPLAY_POWER_MANAGEMENT": "ON",
+        "CANARY_PAGE_TRANSITIONS": "ON",
+        "CANARY_RELEASE": "OFF",
+        "CANARY_WERROR": "OFF",
+        "CANARY_PAGE_LOADER_MAX_PAGES": ""
+      }
+    },
+    {
+      "name": "dev",
+      "displayName": "Development firmware",
+      "description": "The development image in build/ (debug log on) for the default board (src/boards/default_board.txt). What scripts/build.py configures; another board is `cmake --preset dev -B build-<id> -DCANARY_BOARD=<id>`.",
+      "inherits": "canary-base",
+      "binaryDir": "${sourceDir}/build"
+    },
+    {
+      "name": "release",
+      "displayName": "Distributed firmware",
+      "description": "The image users flash, in build-release/ (debug-log text compiled out). Use scripts/build.py --release, which also stages the UF2s and checks the image.",
+      "inherits": "canary-base",
+      "binaryDir": "${sourceDir}/build-release",
+      "cacheVariables": {
+        "CANARY_RELEASE": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "targets": ["canary"]
+    },
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "targets": ["canary"]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+/* Long-form content (docs). Applied to .prose, which holds rendered Markdown. */
+.prose { color: var(--text-secondary); min-width: 0; max-width: 100%; }
+.prose :where(h2) { margin: 2.5rem 0 0.75rem; padding-top: 0.5rem; font-size: 1.5rem; letter-spacing: -0.01em; border-top: 1px solid var(--divider); }
+.prose :where(h3) { margin: 2rem 0 0.5rem; font-size: 1.2rem; }
+.prose :where(h4) { margin: 1.5rem 0 0.4rem; font-size: 1.05rem; }
+.prose :where(p, ul, ol, table, pre, blockquote, figure) { margin: 0 0 1.1rem; }
+.prose :where(ul, ol) { padding-left: 1.4rem; }
+.prose :where(li) { margin-bottom: 0.3rem; }
+.prose :where(li > ul, li > ol) { margin-top: 0.3rem; margin-bottom: 0.3rem; }
+.prose :where(blockquote) { padding: 0.25rem 1rem; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.prose :where(hr) { border: 0; border-top: 1px solid var(--divider); margin: 2rem 0; }
+.prose :where(img) { border-radius: var(--radius-sm); height: auto; }
+/* Still photos (/media/images/) are narrow and portrait, and the demo GIFs (/media/gifs/) are fixed-size clips:
+   center both rather than hug the left edge. */
+.prose img[src^="/media/images/"] { display: block; margin-inline: auto; max-width: min(100%, 16rem); }
+.prose img[src^="/media/gifs/"] { display: block; margin-inline: auto; }
+/* The table is the scroll container. min-width: 0 stops a nowrap header from widening the page,
+   which is what happens on a phone held sideways. */
+.prose :where(table) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 60rem) {
+  .prose :where(th, td) { padding: 0.3rem 0.45rem; }
+  .prose :where(table) { font-size: 0.85rem; }
+}
+.prose :where(th, td) {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--divider);
+  text-align: left;
+  vertical-align: top;
+  /* break-word, not anywhere: anywhere wraps mid-token and makes narrow cells unreadable. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  min-width: 3.5rem;
+}
+.prose :where(th) { background: var(--surface); color: var(--text-primary); white-space: nowrap; }
+.prose :where(td code, th code) { white-space: nowrap; }
+.prose :where(a) { font-weight: 500; }
+.prose :where(h2, h3, h4)[id] { scroll-margin-top: calc(var(--header-h) + 1rem); }
+
+/* Code colors (Prism token classes). */
+.prose { --tok-comment: #7d8590; --tok-string: #7ee787; --tok-number: #79c0ff; --tok-keyword: #ff9d6e; --tok-fn: #d2a8ff; --tok-punct: var(--text-secondary); }
+:root[data-theme="light"] .prose { --tok-comment: #6a737d; --tok-string: #1a7f37; --tok-number: #0550ae; --tok-keyword: #b3470f; --tok-fn: #8250df; }
+.prose .token.comment, .prose .token.prolog { color: var(--tok-comment); }
+.prose .token.string, .prose .token.attr-value { color: var(--tok-string); }
+.prose .token.number, .prose .token.boolean, .prose .token.constant { color: var(--tok-number); }
+.prose .token.keyword, .prose .token.property, .prose .token.tag { color: var(--tok-keyword); }
+.prose .token.function, .prose .token.class-name { color: var(--tok-fn); }
+.prose .token.punctuation, .prose .token.operator { color: var(--tok-punct); }
+.prose pre[class*="language-"] { color: var(--text-primary); }
+
+/* Long strings wrap in prose; table cells use break-word above so they stay readable. */
+.prose :where(p, li, dd, h2, h3, h4, blockquote) { overflow-wrap: anywhere; }
+
+/* The Canary line drawing, used as a mask so it takes the text color on light and dark themes.
+   The page's CSP forbids inline styles, so the image URL lives here, not on the element. */
+.prose .canary-iso {
+  width: min(100%, 26rem);
+  aspect-ratio: 1682 / 1259;
+  margin: 1.5rem auto;
+  background-color: var(--text-primary);
+  -webkit-mask: url(/canary-iso.svg) center / contain no-repeat;
+  mask: url(/canary-iso.svg) center / contain no-repeat;
+}

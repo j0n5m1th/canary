@@ -1,0 +1,6 @@
+#!/bin/sh
+PACKAGE_NAME="canary"
+
+systemctl daemon-reload
+systemctl reset-failed "$PACKAGE_NAME.service" 2>/dev/null || true
+exit 0

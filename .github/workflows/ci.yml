@@ -1,0 +1,420 @@
+# CI for Canary: the checks every pull request and every push to master must pass. It compiles and
+# runs the automated tests and never touches hardware (anything that needs a real panel, USB link or
+# robot stays a manual check).
+#
+# Cost and speed rules (docs/internals/testing.md, "CI"):
+#   * Every job but `site` runs on a GitHub-hosted Linux ARM64 runner (`ubuntu-24.04-arm`; `site` needs the
+#     x86-64 emscripten image). CI builds on Linux only. The other optional checks (the
+#     sanitizers on every native change, the experimental boards) are in extended.yml, run weekly, on demand or by
+#     labeling a pull request `ci:extended`. Releases are in release.yml.
+#   * The `changes` job (scripts/ci-changes.py) decides from the changed files which of the expensive jobs
+#     are needed: a documentation-only change runs the cheap Python tests and the format check and nothing else.
+#   * The ONE required status check is `CI passed`. A job that was skipped (nothing it checks changed)
+#     counts as passed there, and a failed or cancelled one fails it. Add jobs freely: branch protection
+#     does not change.
+#   * ccache (.github/actions/setup-ccache) and the toolchain cache (.github/actions/fetch-toolchain) are
+#     written by master only; pull requests read master's. A new push to a pull request cancels the run
+#     before it; a run on master is always completed.
+#
+# Jobs:
+#   changes      Which of the jobs below the change needs, and the supported boards (scripts/list-boards.py).
+#   lint         `python scripts/format.py --check`: clang-format, ruff (format + bug lint) and LF line
+#                endings. Fix a failure with `python scripts/format.py`.
+#   python       Every tests/scripts/test_*.py and the behavior-linkage audit (`run-tests.py --python-only`).
+#                These also guard the docs (links, glossary, ADR index), so they run on every change.
+#   native       The C/C++ host suite (ctest) and the golden-image pixel gate, GCC, warnings are errors.
+#   sanitize     The same ctest suite under AddressSanitizer + UndefinedBehaviorSanitizer (Clang). On a pull
+#                request only when network-facing code, the host tests or the build configuration changed; on
+#                master whenever native code changed.
+#   site         The web site's typecheck, node tests and Playwright end-to-end tests, its Systemcore package,
+#                and the page builder's WebAssembly module (cached; built in the pinned emscripten image).
+#   firmware     One leg per supported board and image, each against the board's own main-SRAM headroom floor.
+#                A pull request builds the development firmware only; a push to master (and a manual run) also
+#                builds the release image (with the leftover-log-text check). The legs do not share a compiler
+#                cache (the release build adds -DCANARY_RELEASE, -DPICO_NO_BINARY_INFO and path maps to every
+#                compile), so master's development leg is what seeds the cache that pull requests restore.
+#   ci           `CI passed`: the required check.
+#
+# A failing job uploads its log (and, for the pixel gate, the diff images) as an artifact.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  # A push to master gets its own group: GitHub cancels a *pending* run when a newer one queues in the same group,
+  # and `changes` diffs only the push's own commits, so a dropped run would leave those commits unchecked.
+  group: ci-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      firmware: ${{ steps.changed.outputs.firmware }}
+      native: ${{ steps.changed.outputs.native }}
+      site: ${{ steps.changed.outputs.site }}
+      sanitize: ${{ steps.changed.outputs.sanitize }}
+      supported: ${{ steps.boards.outputs.supported }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Two commits: on a pull request HEAD is the merge commit and HEAD^1 is the base it merges into.
+          fetch-depth: 2
+          # The push case below fetches the previous tip of master.
+          persist-credentials: true
+      - id: boards
+        run: python3 scripts/list-boards.py --github-output
+      - id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=""
+          if [ "$EVENT" = pull_request ]; then
+            base="$(git rev-parse HEAD^1)"
+          elif [ "$EVENT" = push ] && [ -n "$BEFORE" ]; then
+            # The previous tip of master; if it cannot be fetched (a forced push) everything runs.
+            git fetch --no-tags --depth=1 origin "$BEFORE" 2>/dev/null && base="$BEFORE" || true
+          fi
+          python3 scripts/ci-changes.py --base "$base" --github-output
+
+  lint:
+    name: Format and lint
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/requirements-dev.txt
+      # Only the two tools format.py checks, at the versions scripts/requirements-dev.txt pins (it refuses any
+      # other), so a dependabot bump of that file is all it takes to move CI.
+      - name: Install the pinned formatter and linter
+        run: grep -E '^(clang-format|ruff)==' scripts/requirements-dev.txt | xargs python -m pip install
+      - name: Check formatting, lint and line endings
+        run: python ./scripts/format.py --check
+
+  python:
+    name: Python tests
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r scripts/requirements.txt
+      - name: Behavior-linkage audit and every tests/scripts/test_*.py
+        run: python ./scripts/run-tests.py --python-only
+      - name: Upload the log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-tests-failure
+          path: tests/build/run-tests.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  native:
+    name: Host tests (C/C++ + golden images)
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r scripts/requirements.txt
+      - uses: ./.github/actions/setup-ccache
+        with:
+          name: native
+      # The ctest suite, then the golden images (the goldens were made on a developer's Windows machine (MSVC); GCC matches them within
+      # golden-images.py's tolerance, and -ffp-contract=off keeps AArch64 from fusing multiply-adds).
+      # --werror: warning-free under GCC; a newer GCC that reports more is fixed in the code, not here.
+      - name: Build and run the ctest suite, then the golden-image check
+        run: python ./scripts/run-tests.py --skip-python --golden --werror
+      - name: ccache statistics
+        if: always()
+        run: ccache --show-stats
+      - name: Save the compiler cache
+        if: github.ref == 'refs/heads/master'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-native-${{ runner.arch }}-${{ github.sha }}
+      - name: Upload logs and golden diffs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-tests-failure
+          path: |
+            tests/build/run-tests.log
+            tools/lv_preview/build/golden-diff/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  sanitize:
+    name: Host tests (ASan + UBSan, Clang)
+    needs: changes
+    # A pull request pays for this only when network-facing code, the host tests or the build configuration changed
+    # (`sanitize`); master runs it for any native change.
+    if: >-
+      needs.changes.outputs.native == 'true' &&
+      (github.event_name != 'pull_request' || needs.changes.outputs.sanitize == 'true')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r scripts/requirements.txt
+      - uses: ./.github/actions/setup-clang
+      - uses: ./.github/actions/setup-ccache
+        with:
+          name: sanitize
+      - name: Run the ctest suite under AddressSanitizer and UndefinedBehaviorSanitizer
+        run: python ./scripts/run-tests.py --sanitize
+      - name: Save the compiler cache
+        if: github.ref == 'refs/heads/master'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-sanitize-${{ runner.arch }}-${{ github.sha }}
+      - name: Upload the log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sanitize-failure
+          path: tests/build-san/run-tests.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  site:
+    name: Site (typecheck + tests)
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    # The one x86-64 job: the pinned emscripten/emsdk image has no arm64 build (exec format error on an ARM runner).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      # The page builder's WebAssembly module: the firmware's page parser and LVGL page code, built in the
+      # pinned emscripten/emsdk image (scripts/build-pagebuilder-wasm.py). Never committed. It is cached on the hash
+      # of everything it is built from (tools/lv_preview/real_page_sources.cmake lists the firmware sources it
+      # compiles), so a change that leaves those alone (the site, the docs) skips the image pull and the build.
+      - name: Restore the page builder WebAssembly module
+        id: wasm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/public/pagebuilder
+          key: pagebuilder-wasm-${{ runner.arch }}-${{ hashFiles('tools/pagebuilder/**', 'tools/lv_preview/real_page_sources.cmake', 'src/**', 'tests/fakes/**', 'lv_conf.h', 'cmake/pins.cmake', 'scripts/build-pagebuilder-wasm.py') }}
+      - name: Build the page builder WebAssembly module
+        if: steps.wasm.outputs.cache-hit != 'true'
+        run: python3 scripts/build-pagebuilder-wasm.py
+      - name: Save the page builder WebAssembly module
+        if: steps.wasm.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/public/pagebuilder
+          key: ${{ steps.wasm.outputs.cache-primary-key }}
+      - name: Install the site's dependencies
+        working-directory: site
+        run: npm ci
+      - name: Typecheck
+        working-directory: site
+        run: npm run typecheck
+      - name: Node tests
+        working-directory: site
+        run: npm test
+        env:
+          REQUIRE_PAGEBUILDER_WASM: "1"
+      # The Systemcore package (ipk/) that serves the page builder and the docs (the site's --systemcore build); its own
+      # Python tests run in the `python` job. Cheap, so it is built here to prove it still packages.
+      - name: Build the page builder and the package for the Systemcore
+        run: |
+          set -euo pipefail
+          (cd site && node build.mjs --systemcore --out "$RUNNER_TEMP/site-systemcore" --require-pagebuilder)
+          python3 scripts/build-ipk.py --dist "$RUNNER_TEMP/site-systemcore" --out "$RUNNER_TEMP/ipk"
+      # The page builder in a real browser (Playwright, Chromium): placing, dragging, undo, files, sharing, and
+      # that the display follows the page being shown. The test server builds and serves the site itself. The
+      # browser is cached by the Playwright version; its system libraries are not (they come from apt).
+      - name: Find the Playwright version
+        id: playwright
+        working-directory: site
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore the browser for the end-to-end tests
+        id: browser
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - name: Install the browser (or just its system libraries when cached)
+        working-directory: site
+        run: |
+          if [ "${{ steps.browser.outputs.cache-hit }}" = true ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Save the browser
+        if: steps.browser.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - name: End-to-end tests
+        working-directory: site
+        run: npm run test:e2e
+      - name: Keep the end-to-end report when it fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            site/playwright-report/
+            site/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  firmware:
+    name: Firmware (${{ matrix.board }}, ${{ matrix.image }})
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(needs.changes.outputs.supported) }}
+        # The development firmware and the distributed release image, in parallel, each in its own build
+        # directory (build/ and build-release/) with its own headroom floor and compiler cache. A pull request
+        # needs only the development build (a warm cache makes it about a quarter of a cold one); a release-only
+        # break (log text, unused-variable warnings with the log compiled out) is caught on master and by
+        # release.yml, and a manual run builds both.
+        image: ${{ fromJSON(github.event_name == 'pull_request' && '["development"]' || '["development","release"]') }}
+    env:
+      BOARD: ${{ matrix.board }}
+      # The tool versions come from versions.env (read by the fetch-toolchain action).
+      PICO_SDK_PATH: /home/runner/pico-sdk
+      ARM_TOOLCHAIN_DIR: /home/runner/arm-gnu-toolchain
+      PICOTOOL_ROOT: /home/runner/picotool-root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # CMake (>= CMAKE_MIN_VERSION) comes from the runner; Ninja is the PyPI wheel.
+      - name: Install Ninja
+        run: python -m pip install "ninja>=1.11,<2"
+      - name: Fetch the Pico SDK, Arm toolchain and picotool (versions and hashes from versions.env)
+        uses: ./.github/actions/fetch-toolchain
+        with:
+          pico-sdk-path: ${{ env.PICO_SDK_PATH }}
+          arm-toolchain-dir: ${{ env.ARM_TOOLCHAIN_DIR }}
+          picotool-root: ${{ env.PICOTOOL_ROOT }}
+      - uses: ./.github/actions/setup-ccache
+        with:
+          name: firmware-${{ matrix.image }}-${{ matrix.board }}
+
+      - name: Build the firmware
+        if: matrix.image == 'development'
+        run: python ./scripts/build.py --werror --board "$BOARD"
+      # The floor is the board's own (canary-board.json, from its board.cmake): a change that eats the
+      # headroom fails here instead of on a board.
+      - name: Main-SRAM headroom (fails under the board's floor)
+        if: matrix.image == 'development'
+        run: python ./scripts/report-memory.py --board "$BOARD" --board-floor
+
+      - name: Build the release image and check it for leftover log text
+        if: matrix.image == 'release'
+        run: python ./scripts/build.py --release --werror --board "$BOARD"
+      - name: Release-build SRAM headroom (fails under the board's floor)
+        if: matrix.image == 'release'
+        run: python ./scripts/report-memory.py --board "$BOARD" --build-dir build-release --board-floor
+
+      - name: ccache statistics
+        if: always()
+        run: ccache --show-stats
+      - name: Save the compiler cache
+        if: github.ref == 'refs/heads/master'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-firmware-${{ matrix.image }}-${{ matrix.board }}-${{ runner.arch }}-${{ github.sha }}
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware-failure-${{ matrix.board }}-${{ matrix.image }}
+          path: |
+            build*/build.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The one required status check. Skipped jobs (nothing they check changed) pass; failed or cancelled ones fail it.
+  ci:
+    name: CI passed
+    if: always()
+    needs: [changes, lint, python, native, sanitize, site, firmware]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 2
+    steps:
+      - name: Fail if any job failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) exit 1 ;;
+          esac

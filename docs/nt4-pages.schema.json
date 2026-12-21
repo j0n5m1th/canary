@@ -1,0 +1,1578 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://canary.jon-smith.dev/docs/nt4-pages.schema.json",
+  "title": "Canary custom page definition (schema version 1)",
+  "description": "One custom page, published as the string value of the NT4 topic /Canary/Pages/<key> (the key is the topic's last segment, 1 to 31 bytes, and is not part of the document). The document is at most 8000 bytes of UTF-8 JSON, whitespace included, and is strict: unknown and duplicate members are errors, and the board fills nothing in. Note: JSON Schema counts string lengths in characters, while the board counts UTF-8 bytes, so a string of multi-byte characters can pass this schema and still be rejected by the board. Cross-field rules are checked only by the board: every cell must lie inside its grid, widgets may not overlap within a layout, min must be less than max, the 8000-byte limit, and duplicate member names.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "order",
+    "landscape",
+    "portrait",
+    "widgets"
+  ],
+  "properties": {
+    "version": {
+      "description": "Schema version. Must be 1.",
+      "const": 1
+    },
+    "order": {
+      "description": "Position among the pages when swiping (lower first), integer -1000 to 1000. Each visible page needs its own: if two visible pages share an order, the first by key is shown and the other reads \"not shown: order N is already used by \\\"<key>\\\"\" in /Canary/Status/Pages until the clash goes. Ignored when hidden is true.",
+      "type": "integer",
+      "minimum": -1000,
+      "maximum": 1000
+    },
+    "hidden": {
+      "description": "true keeps the page out of the swipe order (it can still be activated by name) and makes its order irrelevant. Leave out for false.",
+      "type": "boolean"
+    },
+    "landscape": {
+      "description": "The landscape grid. Every widget has a matching `landscape` cell.",
+      "$ref": "#/$defs/layout"
+    },
+    "portrait": {
+      "description": "The portrait grid (an object like `landscape`), or the string \"same\" to reuse the landscape layout for both orientations. With a grid object every widget needs its own `portrait` cell; with \"same\" no widget may have one.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/layout"
+        },
+        {
+          "const": "same"
+        }
+      ]
+    },
+    "widgets": {
+      "description": "The page's widgets, 1 to 9, in the order they are created.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 9,
+      "items": {
+        "$ref": "#/$defs/widget"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "description": "Portrait consistency: widgets carry `portrait` cells exactly when the page's `portrait` is a grid object.",
+      "if": {
+        "properties": {
+          "portrait": {
+            "const": "same"
+          }
+        },
+        "required": [
+          "portrait"
+        ]
+      },
+      "then": {
+        "properties": {
+          "widgets": {
+            "items": {
+              "not": {
+                "required": [
+                  "portrait"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "widgets": {
+            "items": {
+              "required": [
+                "portrait"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "grid": {
+      "description": "A grid size [columns, rows]: exactly two integers, each 1 to 8.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "layout": {
+      "description": "One orientation's grid: a `grid` of [columns, rows].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grid"
+      ],
+      "properties": {
+        "grid": {
+          "description": "Grid size [columns, rows], each an integer 1 to 8.",
+          "$ref": "#/$defs/grid"
+        }
+      }
+    },
+    "cell": {
+      "description": "A widget's place in one grid, in cells: `at` is the top-left cell [column, row] (0 to 7 each) and `size` the span [columns, rows] (1 to 8 each; a button_group is at most 4 rows). The cell must lie inside the grid and must not overlap another widget in the same layout.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "size"
+      ],
+      "properties": {
+        "at": {
+          "description": "Top-left cell [column, row], each an integer 0 to 7.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "size": {
+          "description": "Span [columns, rows], each an integer 1 to 8.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "widget": {
+      "description": "One widget: its kind, the topic it shows, and where it sits in each layout. Which of topic, min, max, decimals, unit and invert apply depends on `type` (the per-kind rules below); a member the kind does not take is an error.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "landscape"
+      ],
+      "properties": {
+        "type": {
+          "description": "The widget kind. Board-only kinds (swerve diagram, field map, ...) are not available to custom pages.",
+          "enum": [
+            "boolean",
+            "numeric",
+            "string",
+            "pose2d",
+            "voltage_view",
+            "number_bar",
+            "radial_gauge",
+            "match_time",
+            "color_view",
+            "command_button",
+            "selectable",
+            "button_group",
+            "toggle_switch",
+            "number_slider",
+            "can_status",
+            "canivore",
+            "battery",
+            "eth0_ip",
+            "wifi_ip",
+            "team_number",
+            "radio_ssid",
+            "code_running",
+            "ds_connected",
+            "fms_connected",
+            "alert_count",
+            "usb_ok",
+            "rsl_ok",
+            "io_ok",
+            "i2c_ok",
+            "display_ok",
+            "imu_ok",
+            "io_status",
+            "usb_status",
+            "i2c_status",
+            "brownout_ok",
+            "io_link_ok",
+            "code_ready",
+            "watchdog_active",
+            "rail_3v3",
+            "io_rate",
+            "console_line",
+            "console_error",
+            "crash_info",
+            "fault_counts",
+            "imu_attitude",
+            "imu_motion",
+            "net_wlan0",
+            "net_eth0",
+            "can_fps",
+            "robot_info",
+            "mc_banks"
+          ]
+        },
+        "topic": {
+          "description": "NT4 topic name the widget reads (1 to 63 UTF-8 bytes). It may not contain a double quote, a backslash or a control character (U+0000-U+001F, U+007F). Absent for `can_status`, which reads no topic. For `command_button` it is a base path of at most 55 bytes; for `selectable` and `button_group` a base path of at most 48 bytes.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "not": {
+            "pattern": "[\"\\\\\\u0000-\\u001f\\u007f]"
+          }
+        },
+        "label": {
+          "description": "Caption shown on the widget, 1 to 31 UTF-8 bytes.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 31
+        },
+        "unit": {
+          "description": "Unit text shown after the value (for example \" m\" or \"%\"), 1 to 7 UTF-8 bytes. Leave the member out for no unit.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 7
+        },
+        "decimals": {
+          "description": "Digits shown after the decimal point, integer 0 to 6.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "min": {
+          "description": "Value at the low end of the bar, dial or slider. Must be finite and less than `max`.",
+          "type": "number"
+        },
+        "max": {
+          "description": "Value at the high end of the bar, dial or slider. Must be finite and greater than `min`.",
+          "type": "number"
+        },
+        "invert": {
+          "description": "boolean only: swap the on and off appearance. Leave out for false.",
+          "type": "boolean"
+        },
+        "landscape": {
+          "description": "Where the widget sits in the page's landscape grid.",
+          "$ref": "#/$defs/cell"
+        },
+        "portrait": {
+          "description": "Where the widget sits in the page's portrait grid. Required on every widget when the page's `portrait` is a grid object; not allowed when it is \"same\".",
+          "$ref": "#/$defs/cell"
+        }
+      },
+      "allOf": [
+        {
+          "description": "`boolean`: A true/false indicator. `invert` flips which state is shown as on.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false
+            }
+          }
+        },
+        {
+          "description": "`numeric`: A number readout shown with `decimals` digits after the point and an optional `unit`.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "numeric"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label",
+              "decimals"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`string`: A text readout.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`pose2d`: A robot pose (x, y, heading) readout.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pose2d"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`voltage_view`: A battery-voltage readout with a color-coded bar.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "voltage_view"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`number_bar`: A number shown as a horizontal or vertical bar filling between `min` and `max`.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number_bar"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label",
+              "min",
+              "max",
+              "decimals"
+            ],
+            "properties": {
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`radial_gauge`: A number shown as a dial between `min` and `max`.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "radial_gauge"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label",
+              "min",
+              "max",
+              "decimals"
+            ],
+            "properties": {
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`match_time`: A match countdown clock read from a seconds-remaining number topic.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "match_time"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`color_view`: A color swatch driven by a color string topic such as \"#FF8800\".",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "color_view"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`command_button`: A button that runs a WPILib command. `topic` is the command's base path (for example `/Tunables/Home`); the board reads `<topic>/running`, so the base is at most 55 bytes.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "command_button"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false,
+              "topic": {
+                "maxLength": 55
+              }
+            }
+          }
+        },
+        {
+          "description": "`selectable`: A drop-down for a WPILib Selectable. `topic` is the selectable's base path; the board reads `<topic>/selected/value`, so the base is at most 48 bytes.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "selectable"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false,
+              "topic": {
+                "maxLength": 48
+              }
+            }
+          }
+        },
+        {
+          "description": "`button_group`: A row of buttons for a Selectable's options (at most 4 cells tall). `topic` is the selectable's base path, at most 48 bytes.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "button_group"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false,
+              "topic": {
+                "maxLength": 48
+              },
+              "landscape": {
+                "properties": {
+                  "size": {
+                    "prefixItems": [
+                      true,
+                      {
+                        "maximum": 4
+                      }
+                    ]
+                  }
+                }
+              },
+              "portrait": {
+                "properties": {
+                  "size": {
+                    "prefixItems": [
+                      true,
+                      {
+                        "maximum": 4
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "`toggle_switch`: An on/off switch that writes a boolean topic.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "toggle_switch"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label"
+            ],
+            "properties": {
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`number_slider`: A slider that writes a number between `min` and `max`.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number_slider"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "topic",
+              "label",
+              "min",
+              "max",
+              "decimals"
+            ],
+            "properties": {
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`can_status`: The CAN bus health indicator. Reads no topic, so `topic` is not allowed.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "can_status"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`canivore`: One CANivore's bus utilization (an estimate) and health, in the look of `can_status`. `label` is the CANivore's CANbus name, shown as the widget's title and used to find the CANivore. Reads no topic, so `topic` is not allowed.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "canivore"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`battery`: The Systemcore's battery voltage, read by the board itself: a bar colored by level. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "battery"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`eth0_ip`: The Systemcore's wired (`eth0`) IP address, as text. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "eth0_ip"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`wifi_ip`: The Systemcore's WiFi IP address, as text. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wifi_ip"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`team_number`: The team number the Systemcore reports, as text. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "team_number"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`radio_ssid`: The robot radio's WiFi network name (SSID), which the board reads from the radio. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "radio_ssid"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`code_running`: Whether robot code is running on the Systemcore: a lit or unlit box. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "code_running"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`ds_connected`: Whether a Driver Station is connected (from the DriverStation control word): a lit or unlit box. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ds_connected"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`fms_connected`: Whether the FMS is connected (from the DriverStation control word): a lit or unlit box. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "fms_connected"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`alert_count`: The number of active Systemcore alerts; a tap opens the `Alerts` page. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "alert_count"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`usb_ok`: Whether the Systemcore's USB link to its IO subsystem is healthy: a lit box while no USB fault is reported, unlit on a fault. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "usb_ok"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`rsl_ok`: Whether the Systemcore's Robot Signal Light output is healthy: a lit box while no RSL fault is reported, unlit on a fault. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rsl_ok"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`io_ok`: Whether the Systemcore's SmartIO subsystem is healthy: a lit box while no IO fault is reported, unlit on a fault. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "io_ok"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`i2c_ok`: Whether the Systemcore's I2C peripherals (display and IMU) are healthy: a lit box while no I2C fault is reported, unlit on a fault. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "i2c_ok"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`display_ok`: Whether the Systemcore's onboard display is healthy: a lit box while no display fault is reported, unlit on a fault. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "display_ok"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`imu_ok`: Whether the Systemcore's IMU is healthy: a lit box while no IMU fault is reported, unlit on a fault. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "imu_ok"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`io_status`: The Systemcore's SmartIO pins: an OK / FAULT word, then a square per pin (green: a value or rate on the pin; gray: idle or not read yet; a fault shows only in the red word). Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "io_status"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`usb_status`: The Systemcore's USB hub: an OK / FAULT word, then a square per hub port (green: a device attached; gray: empty; a fault shows only in the red word). Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "usb_status"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`i2c_status`: The Systemcore's two I2C ports (`/dev/i2c-1` and `/dev/i2c-10`): a square per port (green: a device answers; gray: nothing answers). It has no fault word, because the Systemcore reports no fault for these ports. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "i2c_status"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`brownout_ok`: Whether the Systemcore has browned out: a lit box while neither the hub's brownout counter nor its brownout fault flag reports a brownout, unlit on a brownout. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "brownout_ok"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`io_link_ok`: Whether the IO link between the Systemcore and its RT subsystem is healthy: a lit box while its update rates (sent and received) are both at least 90% of nominal, unlit when either has dropped below that. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "io_link_ok"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`code_ready`: Whether the robot program has finished starting: a lit box once it reports ready, unlit while it is starting or not running. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "code_ready"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`watchdog_active`: Whether the robot-code watchdog is active: a lit box while it is, unlit while it is not. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "watchdog_active"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`rail_3v3`: The current on the Systemcore's 3.3 V rail in amps, for example `0.00 A`. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rail_3v3"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`io_rate`: The update rates of the IO link between the Systemcore and its RT subsystem, sent / received, for example `998 / 497 Hz`. A dead link shows as a dropped rate. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "io_rate"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`console_line`: The robot program's latest console line. Long text wraps onto a second line and is cut after that. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "console_line"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`console_error`: The latest error or warning the robot program reported: `E: <text>` for an error and `W: <text>` for a warning. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "console_error"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`crash_info`: The robot program's last crash, `CRASH: <text>`; `--` while there is none. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "crash_info"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`fault_counts`: A readout widget of the Systemcore's fault occurrence counters: Brownout, IO, RSL, USB, Display and IMU, then `CAN down` and `CAN n/a`. A counter keeps climbing while its fault is active, so a count is a measure of how long: red while that fault is active now, amber for a count left over from earlier, plain at 0. It shows as many rows as fit the widget. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "fault_counts"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`imu_attitude`: A readout widget of the Systemcore's IMU attitude in degrees: Pitch, Roll and Yaw (the flat mounting's pitch and roll, and its wrapped, trimmed yaw). It shows as many rows as fit the widget. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "imu_attitude"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`imu_motion`: A readout widget of the Systemcore's IMU motion: Accel X / Y / Z in g and Gyro X / Y / Z in degrees per second. It shows as many rows as fit the widget. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "imu_motion"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`net_wlan0`: A readout widget of the Systemcore's `wlan0` throughput: RX rate and TX rate (kbps, or Mbps from 1000 kbps), then RX total and TX total (bytes since boot). It shows as many rows as fit the widget. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "net_wlan0"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`net_eth0`: A readout widget of the Systemcore's `eth0` throughput: RX rate and TX rate (kbps, or Mbps from 1000 kbps), then RX total and TX total (bytes since boot). It shows as many rows as fit the widget. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "net_eth0"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`can_fps`: A readout widget of the frames per second on each Systemcore CAN bus (S0 to S4, receive plus transmit): an idle bus is gray, one with traffic green. It shows as many rows as fit the widget. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "can_fps"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`robot_info`: A readout widget of the robot program's state: Code (Running, Starting or None), Watchdog (Active or Inactive), Language, Framework and WPILib version. It shows as many rows as fit the widget. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "robot_info"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        },
+        {
+          "description": "`mc_banks`: A readout widget of the Systemcore's five motor-controller banks: current in amps and temperature in C per bank; a bank with an overcurrent fault flag shows `OVER <amps>` in red. It shows as many rows as fit the widget. Takes no `topic`. A preset: the board knows its data source, and `label` is optional (the default is the kind's own name for it).",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mc_banks"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "topic": false,
+              "min": false,
+              "max": false,
+              "decimals": false,
+              "unit": false,
+              "invert": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

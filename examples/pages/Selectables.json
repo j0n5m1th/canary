@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "order": 0,
+  "landscape": { "grid": [8, 4] },
+  "portrait": { "grid": [4, 8] },
+  "widgets": [
+    {
+      "type": "selectable",
+      "topic": "/Tunables/Auto Selectable",
+      "label": "Auto Selectable",
+      "landscape": { "at": [0, 0], "size": [8, 1] },
+      "portrait": { "at": [0, 0], "size": [4, 1] }
+    },
+    {
+      "type": "selectable",
+      "topic": "/Tunables/Pass Selectable",
+      "label": "Pass Selectable",
+      "landscape": { "at": [0, 1], "size": [8, 1] },
+      "portrait": { "at": [0, 1], "size": [4, 1] }
+    }
+  ]
+}

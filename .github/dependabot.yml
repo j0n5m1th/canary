@@ -1,0 +1,26 @@
+# Weekly dependency update pull requests. Dependabot only opens PRs; CI runs on each one and nothing
+# merges by itself. The firmware's own pins (cmake/pins.cmake, versions.env) are not covered: they
+# are bumped by hand, deliberately (docs/developing.md).
+version: 2
+updates:
+  # Every `uses:` in the workflows is pinned to a commit SHA with the version in a trailing comment;
+  # Dependabot keeps both in step. The other directories are the composite actions that pin one.
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/fetch-toolchain"
+      - "/.github/actions/setup-ccache"
+    schedule:
+      interval: weekly
+
+  # scripts/requirements.txt and requirements-dev.txt (exact pins).
+  - package-ecosystem: pip
+    directory: "/scripts"
+    schedule:
+      interval: weekly
+
+  # site/package.json and site/package-lock.json.
+  - package-ecosystem: npm
+    directory: "/site"
+    schedule:
+      interval: weekly

@@ -1,0 +1,92 @@
+{
+  "key": "FMS",
+  "comment": "The table is \"/DriverStation\": the live NT4 server announces /DriverStation/.type,\nControlWord, IsRedAlliance, StationNumber, GameData, EventName, MatchNumber, MatchType,\nAllianceStationID, OpMode and ReplayNumber under it, and no /FMSInfo topic at all. The\nserver's own announcements settle the name, so check them before changing it\n(scripts/nt4-client.py list --prefix /DriverStation).\n\nControlWord is subscribed to once, at \"/DriverStation/ControlWord\" as a whole -- not per\nfield -- and is a struct-encoded raw value (8 bytes, little-endian), as in\nhal.struct.ControlWordStruct and Elastic Dashboard's driver_station_info.dart (which reads\nthe same topic as raw bytes). NT4ControlWordBoolBox (see src/nt4_widgets/) reads it with\nnt4_get_raw() and hands the 64-bit word to whichever wpilib/control_word.h accessor a widget\nnames (robotMode 56-57, enabled 58, eStop 59, fmsAttached 60, dsAttached 61). \"autonomous\"\nand \"test\" (robot mode bits) are not shown as their own widgets.\n\nStationNumber, GameData, EventName and MatchNumber are not shown; the generic scalar\nwidgets (kNT4StringKeyValue / kNT4NumericKeyValue) could show them, so adding them is a\nlayout decision.",
+  "landscape": {
+    "grid": [
+      1,
+      5
+    ]
+  },
+  "portrait": "same",
+  "widgets": [
+    {
+      "type": "boolean",
+      "topic": "/DriverStation/IsRedAlliance",
+      "label": "IsRedAlliance",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "type": "controlword_bool",
+      "topic": "/DriverStation/ControlWord",
+      "label": "IsEnabled",
+      "field": "control_word_is_enabled",
+      "landscape": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "type": "controlword_bool",
+      "topic": "/DriverStation/ControlWord",
+      "label": "IsEStopped",
+      "field": "control_word_is_estopped",
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "type": "controlword_bool",
+      "topic": "/DriverStation/ControlWord",
+      "label": "IsFMSAttached",
+      "field": "control_word_is_fms_attached",
+      "landscape": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "type": "controlword_bool",
+      "topic": "/DriverStation/ControlWord",
+      "label": "IsDSAttached",
+      "field": "control_word_is_ds_attached",
+      "landscape": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

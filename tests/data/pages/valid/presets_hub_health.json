@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "order": 11,
+  "landscape": {
+    "grid": [
+      8,
+      4
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "brownout_ok",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "type": "io_link_ok",
+      "landscape": {
+        "at": [
+          2,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          2,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "type": "code_ready",
+      "landscape": {
+        "at": [
+          4,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "type": "watchdog_active",
+      "landscape": {
+        "at": [
+          6,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          2,
+          1
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "type": "rail_3v3",
+      "landscape": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "io_rate",
+      "landscape": {
+        "at": [
+          4,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "console_line",
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "crash_info",
+      "landscape": {
+        "at": [
+          4,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          5
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "console_error",
+      "landscape": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          8,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          6
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    }
+  ]
+}

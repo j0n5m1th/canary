@@ -1,0 +1,23 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Flash firmware" description="Flash the latest signed Canary firmware to your board from Chrome or Edge over WebUSB. The image is verified against the release key before anything is written.">
+  <div class="wrap page">
+    <p class="eyebrow">Firmware</p>
+    <h1>Flash firmware</h1>
+    <p class="lede">Flash the latest signed release to your board. It runs entirely in your browser (Chrome or Edge) and checks that the image is genuine and complete before it writes anything.</p>
+    <div id="flasher"></div>
+  </div>
+</Base>
+
+<script>
+  import { mount } from "svelte";
+  import Flasher from "../apps/flasher/Flasher.svelte";
+  mount(Flasher, { target: document.getElementById("flasher")! });
+</script>
+
+<style>
+  .page { max-width: 46rem; padding-block: 2.5rem 1rem; }
+  h1 { margin: 0 0 0.75rem; font-size: 2.25rem; letter-spacing: -0.02em; }
+  .lede { margin: 0 0 1.75rem; font-size: 1.1rem; }
+</style>

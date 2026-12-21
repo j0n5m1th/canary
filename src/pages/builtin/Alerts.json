@@ -1,0 +1,26 @@
+{
+  "key": "Alerts",
+  "comment": "A full-page scrollable list of the Systemcore's active network Alerts -- see\nsrc/alerts/alerts_hub.h and widgets/lv_alerts_list.h. One widget, 1x1, filling the page.\nThe topic is unused (nullptr): the alerts come from the Systemcore diagnostics hub, not\nfrom this board's own NT4 topics.",
+  "landscape": {
+    "grid": [
+      1,
+      1
+    ]
+  },
+  "portrait": "same",
+  "widgets": [
+    {
+      "type": "alerts_list",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

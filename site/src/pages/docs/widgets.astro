@@ -1,0 +1,35 @@
+---
+import Docs from "../../layouts/Docs.astro";
+import "../../styles/prose.css";
+import { PALETTE } from "../../lib/builder/catalog.ts";
+const generic = PALETTE.filter((p) => !p.preset);
+const presets = PALETTE.filter((p) => p.preset);
+const headings = [
+  { depth: 2, slug: "generic", text: "Widgets that read a topic" },
+  { depth: 3, slug: "command-button", text: "Command button" },
+  { depth: 2, slug: "presets", text: "Pre-configured widgets" },
+];
+---
+<Docs title="Widget reference" description="Every widget kind a custom page can use, with its default size." headings={headings}>
+  <p>A custom page is a grid of widgets, 8 columns by 4 rows in landscape (4 by 8 in portrait). This list is generated from the page builder's own widget catalog, so it matches what the <a href="/builder/">Builder</a> offers. For every field a widget accepts, see <a href="/docs/nt4-api/#widget-fields">the NT4 API reference</a>.</p>
+
+  <h2 id="generic">Widgets that read a topic</h2>
+  <p>These show a NetworkTables topic that your page names with <code>topic</code>.</p>
+  <table>
+    <thead><tr><th><code>type</code></th><th>Name</th><th>What it shows</th><th>Default size</th></tr></thead>
+    <tbody>{generic.map((w) => <tr><td><code>{w.kind}</code></td><td>{w.title}</td><td>{w.hint}</td><td>{w.cols} × {w.rows}</td></tr>)}</tbody>
+  </table>
+
+  <h3 id="command-button">Command button</h3>
+  <p>A command button runs a WPILib command you have already put on NetworkTables. Publish the command itself, and a tap runs it. For example:</p>
+  <pre><code>Tunables.publish("Home", homeCommand);</code></pre>
+  <p>The command is published at <code>/Tunables/Home</code>. Point the widget's <code>topic</code> at that path. A tap runs the command, and a tap while it is running cancels it. The command publishes <code>{"<topic>/running"}</code> for you.</p>
+  <pre><code>{`{ "type": "command_button", "topic": "/Tunables/Home", "label": "Home" }`}</code></pre>
+
+  <h2 id="presets">Pre-configured widgets</h2>
+  <p>These read values the board gets from the Systemcore or the driver station, so they take no <code>topic</code>.</p>
+  <table>
+    <thead><tr><th><code>type</code></th><th>Name</th><th>What it shows</th><th>Default size</th></tr></thead>
+    <tbody>{presets.map((w) => <tr><td><code>{w.kind}</code></td><td>{w.title}</td><td>{w.hint}</td><td>{w.cols} × {w.rows}</td></tr>)}</tbody>
+  </table>
+</Docs>

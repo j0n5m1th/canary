@@ -1,0 +1,2 @@
+# Lets a logged-in user flash a board in BOOTSEL (RP2350 boot ROM, 2e8a:000f) from Chrome/Edge.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="2e8a", ATTRS{idProduct}=="000f", TAG+="uaccess", MODE="0660"

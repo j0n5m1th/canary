@@ -1,0 +1,92 @@
+{
+  "key": "Swerve",
+  "comment": "Swerve drivetrain telemetry from whichever library the robot runs\n(CTRE, YAGSL or AdvantageKit; see swerve/swerve_source.h): the\n\"@swerve/...\" topics resolve to the detected library's pose\n(\"struct:Pose2d\" -- x/y meters, rotation), speeds\n(\"struct:ChassisVelocities\" -- vx/vy/omega) and module states\n(\"struct:SwerveModuleVelocity[]\"). Pose and speeds are two matching data\ncards in the left half, the swerve diagram is the right half. Pose and\nSpeeds use two rows each on the standard 8x4 landscape grid; portrait\nstacks both cards above the diagram (see kSwervePortraitCells below).\nThe module targets and positions are intentionally omitted: the\nmeasured module states are the one array that matters for \"what is the\ndrivetrain doing right now\" at a glance.",
+  "landscape": {
+    "grid": [
+      8,
+      4
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "pose2d",
+      "topic": "@swerve/pose",
+      "label": "Pose",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "type": "chassis_velocities",
+      "topic": "@swerve/speeds",
+      "label": "Speeds",
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "type": "swerve_chassis",
+      "topic": "@swerve/module_states",
+      "landscape": {
+        "at": [
+          4,
+          0
+        ],
+        "size": [
+          4,
+          4
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          4,
+          4
+        ]
+      }
+    }
+  ]
+}

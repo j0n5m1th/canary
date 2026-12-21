@@ -1,0 +1,418 @@
+# Release pipeline for Canary. Pushing a tag `v<VERSION>` (VERSION is the repo-root file) builds the
+# signed firmware release and creates a DRAFT GitHub Release for the owner to review and publish. It
+# never touches hardware. A manual run (workflow_dispatch) is a DRY RUN: it does every step up to and
+# including uploading the workflow artifacts, but creates no Release. With no `tag` input it builds the
+# commit the run was started on (pick a branch in the Actions UI): no tag has to exist, none is created.
+# With a `tag` input (or when started on a tag) it dry-runs that existing tag exactly as a tag push would.
+#
+# Flow (scripts/release.py does the real work; see its --help):
+#   1. Check out the tag with full history (the build records `git rev-parse`; release.py compares tags).
+#   2. Refuse unless the tag is `v` + VERSION, the tag commit is on master, and
+#      site/public/release-config.json has a publicKey.
+#   3. `release.py check` (the whole test suite), then `release.py build --reproducibility-check`,
+#      signed with the PEM in the repository secret CANARY_RELEASE_KEY. An empty secret fails the
+#      run: a release is never built unsigned.
+#   4. `release.py verify dist/release` against the public key committed in the site config.
+#   5. Upload dist/release as the `release` artifact; the `publish` job (the only one with write
+#      access) attaches those files to a draft Release.
+#
+# A final-release tag also runs the `deploy` job, which stages the verified `release` artifact into the
+# site and deploys it to Cloudflare. It is a stub (skipped) until the owner sets the repository
+# variable CLOUDFLARE_DEPLOY and the Cloudflare secrets; see the job and docs/releasing.md.
+#
+# dist/release-private/ (ELF and symbols) is NEVER attached to the Release. It is uploaded as the
+# separate `release-private` workflow artifact, kept 90 days, so maintainers can map a field crash
+# back to source. On a public repository any signed-in GitHub user can download workflow artifacts;
+# the ELF holds nothing the published source does not.
+#
+# Repository settings this relies on: the secret CANARY_RELEASE_KEY; Settings > Actions > General >
+# Workflow permissions must allow the `contents: write` the publish job requests (it is requested in
+# the file, but an organization policy of "read only" can cap it).
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional: an existing tag to dry-run. Empty = build the commit this run was started on."
+        required: false
+        default: ""
+        type: string
+
+# Two releases never run at once, and a running one is never canceled by a newer one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, sign and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Empty = a branch dry run (no tag involved); otherwise the tag being released or dry-run.
+      REQUESTED_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+      # The tool versions come from versions.env (read by the fetch-toolchain action).
+      PICO_SDK_PATH: /home/runner/pico-sdk
+      ARM_TOOLCHAIN_DIR: /home/runner/arm-gnu-toolchain
+      PICOTOOL_ROOT: /home/runner/picotool-root
+    outputs:
+      version: ${{ steps.guard.outputs.version }}
+    steps:
+      - name: Validate the tag name
+        if: env.REQUESTED_TAG != ''
+        run: |
+          # Exactly what scripts/release.py accepts as a version (X.Y.Z or X.Y.Z-rc.N).
+          if ! [[ "$REQUESTED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::'$REQUESTED_TAG' is not a release tag (expected vX.Y.Z or vX.Y.Z-rc.N)."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.REQUESTED_TAG != '' && format('refs/tags/{0}', env.REQUESTED_TAG) || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag must match VERSION and be on master
+        id: guard
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          if [ -n "$REQUESTED_TAG" ]; then
+            if [ "$REQUESTED_TAG" != "v$version" ]; then
+              echo "::error::Tag $REQUESTED_TAG does not equal v + VERSION (v$version). Bump VERSION or retag."
+              exit 1
+            fi
+            # fetch-depth: 0 above already fetched every branch; a second `git fetch` would need
+            # credentials (persist-credentials is false).
+            if ! git rev-parse --verify --quiet refs/remotes/origin/master >/dev/null; then
+              echo "::error::origin/master was not fetched by the checkout."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor HEAD refs/remotes/origin/master; then
+              echo "::error::Tag $REQUESTED_TAG ($(git rev-parse --short HEAD)) is not reachable from master."
+              exit 1
+            fi
+          else
+            echo "Branch dry run of $(git rev-parse --short HEAD): no tag involved (VERSION $version)."
+          fi
+          python3 - <<'PY'
+          import json, sys
+          key = json.load(open("site/public/release-config.json")).get("publicKey", "")
+          if not str(key).strip():
+              print("::error::site/public/release-config.json has an empty publicKey; releases cannot be verified.")
+              sys.exit(1)
+          PY
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Python dependencies
+        # clang-format and ruff come from scripts/requirements-dev.txt, as in ci.yml: `release.py check` runs
+        # scripts/format.py --check, which refuses any other version.
+        run: python -m pip install -r scripts/requirements.txt -r scripts/requirements-dev.txt cryptography
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libusb-1.0-0-dev
+
+      # Same action and paths as ci.yml's firmware jobs; the cache key includes the architecture, so this x86-64 run
+      # does not share ci.yml's ARM64 cache.
+      - name: Fetch the Pico SDK, Arm toolchain and picotool (versions and hashes from versions.env)
+        uses: ./.github/actions/fetch-toolchain
+        with:
+          pico-sdk-path: ${{ env.PICO_SDK_PATH }}
+          arm-toolchain-dir: ${{ env.ARM_TOOLCHAIN_DIR }}
+          picotool-root: ${{ env.PICOTOOL_ROOT }}
+
+      - name: Release checks (full test suite, versions, changelog)
+        run: |
+          if [ -n "$REQUESTED_TAG" ]; then
+            python scripts/release.py check --at-tag
+          else
+            python scripts/release.py check
+          fi
+
+      - name: Write the signing key to a private file
+        env:
+          SIGNING_KEY: ${{ secrets.CANARY_RELEASE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SIGNING_KEY//[[:space:]]/}" ]; then
+            echo "::error::Repository secret CANARY_RELEASE_KEY is empty or missing; a release is never built unsigned."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/release-key.pem"
+          chmod 600 "$RUNNER_TEMP/release-key.pem"
+      - name: Build, sign and check reproducibility
+        env:
+          # The PATH of the key file, not the key.
+          CANARY_RELEASE_KEY: ${{ runner.temp }}/release-key.pem
+        run: python scripts/release.py build --no-check --reproducibility-check
+      - name: Delete the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release-key.pem"
+
+      - name: Verify the staged release against the published public key
+        run: python scripts/release.py verify dist/release
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/release/
+          if-no-files-found: error
+      # Symbols and ELF: never attached to the GitHub Release. Kept 90 days so maintainers can map a
+      # field crash to source.
+      - name: Upload the private symbol archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-private
+          path: dist/release-private/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-failure
+          path: |
+            build/build.log
+            build-release/build.log
+          if-no-files-found: ignore
+
+  # The Systemcore package (ipk/): the page builder served from the robot. Built from the same tag; it is not
+  # part of the signed manifest (the flasher never downloads it), so release.py does not know about it.
+  ipk:
+    name: Build the Systemcore package (IPK)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A pinned Python with pip: the runner's own Python is externally managed and refuses `pip install`.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Build the page builder WebAssembly module (pinned emscripten image)
+        run: python scripts/build-pagebuilder-wasm.py
+      - name: Build the page builder for the Systemcore (the site's --systemcore build)
+        working-directory: site
+        run: |
+          npm ci
+          node build.mjs --systemcore --require-pagebuilder
+      - name: Write the signing key to a private file
+        env:
+          SIGNING_KEY: ${{ secrets.CANARY_RELEASE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SIGNING_KEY//[[:space:]]/}" ]; then
+            echo "::error::Repository secret CANARY_RELEASE_KEY is empty or missing; the package is never published unsigned."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/release-key.pem"
+          chmod 600 "$RUNNER_TEMP/release-key.pem"
+      - name: Build the package, its checksum and the checksum's signature
+        env:
+          # The PATH of the key file, not the key.
+          CANARY_RELEASE_KEY: ${{ runner.temp }}/release-key.pem
+        run: |
+          python -m pip install -r scripts/requirements.txt
+          python3 scripts/build-ipk.py --out dist/ipk
+      - name: Delete the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release-key.pem"
+      - name: Verify the checksum and signature against the published public key
+        run: |
+          set -euo pipefail
+          cd dist/ipk
+          sha256sum -c ./*.ipk.sha256
+          python3 - <<'PY'
+          import glob, json
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+          key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(json.load(open("../../site/public/release-config.json"))["publicKey"]))
+          (sums,) = glob.glob("*.ipk.sha256")
+          key.verify(open(sums + ".sig", "rb").read(), open(sums, "rb").read())
+          print("signature ok:", sums)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ipk
+          path: dist/ipk/*
+          if-no-files-found: error
+
+  publish:
+    name: Create the draft GitHub Release
+    # A manual run is a dry run: it publishes nothing. The Systemcore package is part of the release: this job needs
+    # the ipk job to have succeeded, so no release is created without it.
+    if: github.event_name == 'push'
+    needs: [build, ipk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Python dependencies
+        run: python -m pip install -r scripts/requirements.txt cryptography
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ipk
+          path: dist/release
+      - name: Create the draft Release
+        run: |
+          set -euo pipefail
+          python scripts/release.py notes --version "$VERSION" > "$RUNNER_TEMP/notes.md"
+          flags=(--draft)
+          case "$TAG" in *-rc*) flags+=(--prerelease) ;; esac
+          cd dist/release
+          pkg="canary_$VERSION.ipk"
+          files=("canary-$VERSION.uf2" "canary-$VERSION.bin" manifest.json manifest.sig SHA256SUMS RELEASE_NOTES.md
+                 "$pkg" "$pkg.sha256" "$pkg.sha256.sig")
+          # The package, its checksum and its signature are part of the release: refuse to create it without them.
+          for f in "${files[@]}"; do
+            [ -f "$f" ] || { echo "::error::$f is missing from the release files"; exit 1; }
+          done
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Canary $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "${flags[@]}" \
+            "${files[@]}"
+
+  # Production deploy of the site to Cloudflare Workers static assets (site/wrangler.toml).
+  # STUBBED until the owner has Cloudflare set up: with the repository variable CLOUDFLARE_DEPLOY unset
+  # (or not "true") this job is skipped entirely; with it set but a secret missing, the steps skip with
+  # a notice instead of failing, so releases keep working. To turn it on (docs/releasing.md, "Automatic
+  # production deploy"):
+  #   - secrets CLOUDFLARE_API_TOKEN (scoped: Workers Scripts: Edit for the account, plus Workers Routes
+  #     edit on the zone if a custom domain is used) and CLOUDFLARE_ACCOUNT_ID, ideally as secrets of the
+  #     `production` Environment, where required reviewers can gate this job;
+  #   - repository variable CLOUDFLARE_DEPLOY = true;
+  #   - optional variable SITE_URL (https://host, no trailing slash): after the deploy the job fetches
+  #     <SITE_URL>/releases/latest/manifest.json and fails unless it is byte-identical to the one staged.
+  # Only a tag push of a final release deploys: manual runs (dry runs) and -rc tags never do.
+  deploy:
+    name: Deploy the site to Cloudflare (production)
+    # Needs the ipk job: the Systemcore package is part of the release, and stage-site publishes it with the site.
+    if: github.event_name == 'push' && !contains(github.ref_name, '-rc') && vars.CLOUDFLARE_DEPLOY == 'true'
+    needs: [build, ipk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - name: Cloudflare credentials present?
+        id: creds
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are not set: skipping the production deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          ref: refs/tags/${{ github.ref_name }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          name: release
+          path: dist/release
+      # The Systemcore package: stage-site publishes it next to the release when it is here (the page builder
+      # then offers the download).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          name: ipk
+          path: dist/release
+      - name: Build the page builder WebAssembly module (pinned emscripten image)
+        if: steps.creds.outputs.ready == 'true'
+        run: python3 scripts/build-pagebuilder-wasm.py
+      - name: Install, test, stage (verifies the signature, size, SHA-256 and SHA256SUMS)
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: site
+        # The token is not needed (and not exposed) until the deploy step.
+        env:
+          CLOUDFLARE_API_TOKEN: ""
+          CLOUDFLARE_ACCOUNT_ID: ""
+          REQUIRE_PAGEBUILDER_WASM: "1"
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run stage-site -- ../dist/release
+      - name: Deploy with the pinned wrangler
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: site
+        run: npm run deploy
+      - name: Check the live site serves this release
+        if: steps.creds.outputs.ready == 'true' && env.SITE_URL != ''
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS --retry 3 -H 'Cache-Control: no-cache' "$SITE_URL/releases/latest/manifest.json" -o "$RUNNER_TEMP/live-manifest.json" \
+               && cmp -s "$RUNNER_TEMP/live-manifest.json" site/dist/releases/latest/manifest.json; then
+              echo "Live manifest matches the staged release $VERSION."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$SITE_URL/releases/latest/manifest.json does not match the release that was just deployed."
+          exit 1

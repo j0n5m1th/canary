@@ -1,0 +1,49 @@
+# Cloudflare Workers static assets headers file (copied into dist/ by build.mjs).
+# Format: a URL pattern, then indented "Name: value" lines. Max 100 rules, 2000 characters per line.
+# Headers from every matching rule are JOINED with commas, so no two rules may set the same header
+# on overlapping paths (test/hosting.test.ts checks this for Cache-Control).
+# The Content-Security-Policy below must equal src/csp.mjs, which every page carries as a <meta> tag
+# (the test checks); only frame-ancestors is added, because it is honored only as an HTTP header.
+# 'wasm-unsafe-eval' lets the page builder compile its WebAssembly module (the firmware's page code);
+# it permits nothing else. Only the flasher page uses WebUSB (usb=(self)); a second rule's header would be
+# joined with this one, not replace it, so the policy is the same on every page.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: usb=(self), camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+
+# The release the page loads: never cached, so a manifest, its signature and the image always match.
+/releases/latest/*
+  Cache-Control: no-store
+
+# Fingerprinted build output (Astro names every file under /_astro/ by its content hash): cache forever.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Everything else has a stable name: always revalidate (ETag), so a deploy takes effect at once.
+/
+  Cache-Control: no-cache
+/*/
+  Cache-Control: no-cache
+/*.html
+  Cache-Control: no-cache
+/release-config.json
+  Cache-Control: no-cache
+# Says whether this copy of the site holds the Systemcore package (stage-site rewrites it).
+/builder/systemcore-package.json
+  Cache-Control: no-cache
+/pagebuilder/*
+  Cache-Control: no-cache
+# The custom-page JSON Schema (build.mjs copies docs/nt4-pages.schema.json here; it is the schema's $id).
+# Open CORS so browser-based editors can fetch it; the site-wide Cross-Origin-Resource-Policy only restricts
+# no-cors embedding, which a schema fetch does not use.
+/docs/nt4-pages.schema.json
+  Cache-Control: no-cache
+  Access-Control-Allow-Origin: *
+# The docs search index (Pagefind writes it after the build; its fragment names are content hashes).
+/pagefind/*
+  Cache-Control: no-cache

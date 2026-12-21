@@ -1,0 +1,107 @@
+---
+import Base from "../layouts/Base.astro";
+import Shot from "../components/Shot.astro";
+
+const features = [
+  { title: "Live robot data", body: "Pre-match checks, FMS and enable state, battery voltage, CAN bus health and the drivetrain's pose, all read live from your robot.", href: "/docs/built-in-pages/" },
+  { title: "Your own pages, no rebuild", body: "Your robot program publishes a page as JSON and the board shows it straight away: gauges, match time, booleans, selectables, command buttons and more.", href: "/docs/custom-pages/" },
+  { title: "Designed in the browser", body: "The page builder lays out a page on a simulated board that runs the firmware's own page code. Save the JSON into your robot project, or copy the robot code that publishes it.", href: "/builder/" },
+  { title: "Swipe between pages", body: "Swipe through built-in pages, your custom pages and camera pages. A long press opens the System menu for restarts, saved logs, diagnostics and updates.", href: "/docs/getting-started/" },
+  { title: "Plugs in over USB", body: "One USB cable to the Systemcore. No vendordep, no coprocessor, nothing to configure. Also works with the WPILib simulator.", href: "/docs/features/" },
+  { title: "Safe while enabled", body: "While the robot is enabled, the screen stays readable and touches do nothing, so nothing changes by accident mid-match.", href: "/docs/features/" },
+  { title: "Known state after every boot", body: "Canary stores no settings. A borrowed board has no leftover setup, and a reboot always starts from the same place.", href: "/docs/features/" },
+  { title: "Support bundles", body: "Save a Systemcore support bundle onto the board, then copy it to a computer or phone over USB.", href: "/docs/features/#support-bundles" },
+];
+
+const gallery = [
+  { name: "swipe-radio", alt: "Swiping through the built-in pages, with a dot row showing where you are", caption: "Swipe through live pages" },
+  { name: "alerts", alt: "The Alerts page: alerts ranked by severity", caption: "Alerts" },
+  { name: "can-health", alt: "The Overview page: CAN bus utilization and faults", caption: "CAN health" },
+  { name: "swerve", alt: "The swerve page showing module states, speeds and pose", caption: "Swerve" },
+  { name: "field", alt: "The Field page: the robot driving its path on the field", caption: "Field" },
+  { name: "custom-pages", alt: "A custom page published by robot code", caption: "Pages your robot publishes" },
+  { name: "controls", alt: "Tapping a selectable and a button on a custom page; the robot confirms each one", caption: "Controls that write back" },
+  { name: "camera", alt: "Swiping to a camera page and watching its stream", caption: "Camera streams" },
+  { name: "rotation", alt: "The board turned a quarter turn, and the picture turns with it", caption: "Turn it and the screen follows" },
+];
+---
+<Base title="Canary" description="Canary is a touch-screen dashboard for your robot: live match data, custom pages and alerts, fed over NetworkTables.">
+  <section class="hero wrap">
+    <div class="copy">
+      <p class="eyebrow">For your robot</p>
+      <h1>A live dashboard for your robot, on a small touch screen.</h1>
+      <p class="lede">Canary shows match readiness, drivetrain telemetry, camera streams and the Systemcore's alerts, plus pages you design yourself. Plug it into the Systemcore with one USB cable and it connects by itself, with nothing to configure.</p>
+      <p class="actions">
+        <a class="btn" href="/builder/">Design a page</a>
+        <a class="btn secondary" href="/flash/">Flash your board</a>
+        <a class="btn secondary" href="/docs/getting-started/">Get started</a>
+      </p>
+    </div>
+    <div class="screens">
+      <Shot name="pre-match_ready" alt="The Pre-Match page: a checklist of robot systems, all ready" />
+    </div>
+  </section>
+
+  <section class="wrap block" aria-labelledby="features">
+    <h2 id="features">What Canary does</h2>
+    <div class="grid">
+      {features.map((f) => (
+        <a class="card feature" href={f.href}>
+          <h3>{f.title}</h3>
+          <p>{f.body}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="wrap block" aria-labelledby="gallery">
+    <h2 id="gallery">What the board shows</h2>
+    <p class="sub">These are renders of the firmware's real page code, not mock-ups. <a href="/docs/built-in-pages/">See every built-in page.</a></p>
+    <div class="clips">
+      {gallery.map((m) => (
+        <figure class="clip">
+          <img src={`/media/gifs/${m.name}.gif`} alt={m.alt} width={640} height={364} loading="lazy" />
+          <figcaption>{m.caption}</figcaption>
+        </figure>
+      ))}
+    </div>
+  </section>
+
+  <section class="wrap block cta" aria-labelledby="try">
+    <h2 id="try">Try it</h2>
+    <div class="grid two">
+      <a class="card feature" href="/flash/">
+        <h3>Flash firmware</h3>
+        <p>Flash the latest signed release to your board from Chrome or Edge. The image is checked to make sure it is genuine before anything is written.</p>
+      </a>
+      <a class="card feature" href="/builder/">
+        <h3>Page builder</h3>
+        <p>Lay out a custom page on the board's own screen, then export the JSON and the robot code that publishes it.</p>
+      </a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 3rem; align-items: center; padding-block: 4rem 2rem; }
+  h1 { margin: 0 0 1rem; font-size: clamp(2rem, 5vw, 3.25rem); letter-spacing: -0.02em; }
+  .lede { margin: 0 0 1.75rem; max-width: 36rem; font-size: 1.15rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0; }
+  .screens { max-width: 30rem; justify-self: center; width: 100%; }
+  .block { padding-block: 3rem 0; }
+  .block h2 { margin: 0 0 1.25rem; font-size: 1.6rem; }
+  .sub { margin: -0.5rem 0 1.5rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+  .grid.two { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
+  .feature { display: block; text-decoration: none; color: var(--text-secondary); transition: border-color 0.15s, transform 0.15s; }
+  .feature:hover { border-color: var(--accent); background: var(--glass-hover); color: var(--text-secondary); transform: translateY(-2px); }
+  .feature h3 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+  .feature p { margin: 0; }
+  .clips { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1.5rem; }
+  .clip { margin: 0; }
+  .clip img { display: block; width: 100%; height: auto; border-radius: 0.8rem; box-shadow: var(--shadow-float), 0 0 0 1px var(--glass-border); }
+  .clip figcaption { margin-top: 0.6rem; font-size: 0.85rem; text-align: center; color: var(--text-secondary); }
+  @media (max-width: 54rem) {
+    .hero { grid-template-columns: 1fr; gap: 2rem; padding-block: 2.5rem 1rem; }
+  }
+</style>

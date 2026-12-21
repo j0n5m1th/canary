@@ -1,0 +1,15 @@
+Package: canary
+Version: 0.0.0
+Description: Canary page builder and documentation.
+Replaces: canary-page-builder
+Conflicts: canary-page-builder
+Section: development
+Priority: optional
+Maintainer: Canary
+Architecture: all
+Source: local
+X-Port: 5804
+X-Display-Name: Canary
+X-Has-UI: true
+X-Auto-Start: true
+X-Icon-Path: /usr/share/canary.png

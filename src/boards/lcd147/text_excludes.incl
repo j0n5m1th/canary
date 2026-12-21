@@ -1,0 +1,1 @@
+    /* None: this board's objects run from flash (not profiled for SRAM residency). */

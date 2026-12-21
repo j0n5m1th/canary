@@ -1,0 +1,67 @@
+{
+  "key": "Driver",
+  "grid_cols": 8,
+  "grid_rows": 4,
+  "widgets": [
+    {
+      "topic": "/Robot/Drive/HeadingDeg",
+      "label": "Heading",
+      "col": 0,
+      "row": 0
+    },
+    {
+      "topic": "/Robot/Drive/OdometryHz",
+      "label": "Odom Hz",
+      "col": 4,
+      "row": 0
+    },
+    {
+      "topic": "/Robot/Battery/Voltage",
+      "widget_type": "voltage_view",
+      "label": "Battery",
+      "col": 0,
+      "row": 1,
+      "col_span": 4
+    },
+    {
+      "topic": "/Robot/MatchTime",
+      "widget_type": "match_time",
+      "label": "Time Left",
+      "col": 4,
+      "row": 1,
+      "col_span": 4,
+      "row_span": 2
+    },
+    {
+      "topic": "/Robot/Shooter/AtSpeed",
+      "label": "At Speed",
+      "col": 0,
+      "row": 2,
+      "col_span": 2
+    },
+    {
+      "topic": "/Robot/Intake/HasPiece",
+      "label": "Has Piece",
+      "col": 2,
+      "row": 2,
+      "col_span": 2
+    },
+    {
+      "topic": "/Robot/Drive/SpeedMps",
+      "widget_type": "number_bar",
+      "label": "Speed",
+      "col": 0,
+      "row": 3,
+      "col_span": 4,
+      "min_value": 0,
+      "max_value": 4.5
+    },
+    {
+      "topic": "/Robot/Auto/Status",
+      "label": "Auto",
+      "col": 4,
+      "row": 3,
+      "col_span": 4
+    }
+  ]
+}

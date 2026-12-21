@@ -1,0 +1,27 @@
+{
+  "key": "Field",
+  "comment": "A full-page top-down field map with the robot's live pose -- see\nnt4_widgets/nt4_field.h. One widget, 1x1, filling the page (mounted_page.cpp's mount()\nstretches NT4Field both ways, as it does NT4SwerveChassis). \"@swerve/pose\" is the detected\nswerve library's Pose2d topic (swerve/swerve_source.h), the same one the Swerve page reads.",
+  "landscape": {
+    "grid": [
+      1,
+      1
+    ]
+  },
+  "portrait": "same",
+  "widgets": [
+    {
+      "type": "field_map",
+      "topic": "@swerve/pose",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

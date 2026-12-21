@@ -1,0 +1,143 @@
+{
+  "key": "Pre-Match",
+  "comment": "\"Pre-Match\": what a drive team checks before a match, and the page shown when\nNT4 connects with no /Canary/ActivePage set (PAGE_MANAGER_DEFAULT_PAGE_KEY).\n- Auto: the robot's autonomous selectable, found at runtime (the first\n/Tunables/ Selectable with \"auto\" in its name -- auto_selectable/auto_selectable_discovery.h),\nor a card saying none was found.\n- Code Running: the Systemcore hub's /Netcomm/Status/HasUserCode, read directly by\nsystemcore_diag_provide_code_running -- true for a robot program in any language.\n- DS Link / FMS Link: bits of /DriverStation/ControlWord. Driver Station packets\nreaching the robot prove the Systemcore<->radio<->DS path works (dsAttached),\nand fmsAttached -- the FMS flag in those packets -- proves the radio<->FMS and\nDS<->FMS links, so no separate radio query is needed. (A DS cabled straight to\nthe Systemcore also reads as linked. ControlWord comes from the robot program,\nso with no code running these two read \"unknown\".)\n- Alert Count: how many alerts are active; a tap opens the Alerts page.\nLandscape: the selectable across the top half, the boxes and the count in a 2x2 below.\nPortrait: the selectable, the three boxes and the count stacked, every row used.\nThe default page (PAGE_MANAGER_DEFAULT_PAGE_KEY), first in the swipe order.",
+  "landscape": {
+    "grid": [
+      8,
+      4
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "auto_selectable",
+      "label": "Auto",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          8,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "type": "boolean",
+      "source": "systemcore_diag_provide_code_running",
+      "label": "Code Running",
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "controlword_bool",
+      "topic": "/DriverStation/ControlWord",
+      "label": "DS Link",
+      "field": "control_word_is_ds_attached",
+      "landscape": {
+        "at": [
+          4,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          5
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "controlword_bool",
+      "topic": "/DriverStation/ControlWord",
+      "label": "FMS Link",
+      "field": "control_word_is_fms_attached",
+      "landscape": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          6
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "alert_count",
+      "label": "Alert Count",
+      "landscape": {
+        "at": [
+          4,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          7
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "order": 10,
+  "landscape": {"grid": [8, 4]},
+  "portrait": {"grid": [4, 8]},
+  "widgets": [
+    {
+      "type": "number_bar",
+      "topic": "/Robot/Arm/Angle",
+      "label": "Arm",
+      "min": -1,
+      "max": -2.5,
+      "decimals": 1,
+      "unit": "deg",
+      "landscape": {"at": [0, 0], "size": [2, 2]},
+      "portrait": {"at": [0, 0], "size": [2, 2]}
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "order": 0,
+  "landscape": { "grid": [8, 4] },
+  "portrait": { "grid": [4, 8] },
+  "widgets": [
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/A_Turret/TURRET_ROTATE/Position",
+      "label": "Turret",
+      "min": -1,
+      "max": 1,
+      "decimals": 1,
+      "landscape": { "at": [0, 0], "size": [2, 2] },
+      "portrait": { "at": [0, 0], "size": [2, 2] }
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/A_Turret/HOOD_ANGLE/Position",
+      "label": "Hood",
+      "min": -0.25,
+      "max": 0.25,
+      "decimals": 1,
+      "landscape": { "at": [2, 0], "size": [2, 2] },
+      "portrait": { "at": [2, 0], "size": [2, 2] }
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/A_Shooter/FLYWHEEL_1/Velocity",
+      "label": "Flywheel 1",
+      "min": 0,
+      "max": 100,
+      "decimals": 1,
+      "landscape": { "at": [4, 0], "size": [2, 2] },
+      "portrait": { "at": [0, 2], "size": [2, 2] }
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/A_Shooter/BACKSPIN/Velocity",
+      "label": "Backspin",
+      "min": 0,
+      "max": 100,
+      "decimals": 1,
+      "landscape": { "at": [6, 0], "size": [2, 2] },
+      "portrait": { "at": [2, 2], "size": [2, 2] }
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/A_Hopper/HOPPER_HOOK/Velocity",
+      "label": "Hook",
+      "min": 0,
+      "max": 100,
+      "decimals": 1,
+      "landscape": { "at": [0, 2], "size": [2, 2] },
+      "portrait": { "at": [0, 4], "size": [2, 2] }
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/A_Hopper/HOPPER_PUSH/Velocity",
+      "label": "Push",
+      "min": 0,
+      "max": 100,
+      "decimals": 1,
+      "landscape": { "at": [2, 2], "size": [2, 2] },
+      "portrait": { "at": [2, 4], "size": [2, 2] }
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/A_Intake/ROLLER_L/Velocity",
+      "label": "Roller L",
+      "min": 0,
+      "max": 100,
+      "decimals": 1,
+      "landscape": { "at": [4, 2], "size": [2, 2] },
+      "portrait": { "at": [0, 6], "size": [2, 2] }
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/A_Intake/ROLLER_R/Velocity",
+      "label": "Roller R",
+      "min": 0,
+      "max": 100,
+      "decimals": 1,
+      "landscape": { "at": [6, 2], "size": [2, 2] },
+      "portrait": { "at": [2, 6], "size": [2, 2] }
+    }
+  ]
+}

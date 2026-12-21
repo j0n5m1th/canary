@@ -1,0 +1,132 @@
+# The optional checks: everything that is too slow to run on every pull request. None of it is a required status
+# check. Everything runs on Linux; Windows and macOS are not built in CI, so the host tests, the golden images and
+# the firmware are checked on Linux only.
+#
+# When it runs:
+#   * every Monday (a drift alarm: compilers, runner images and dependencies move under us);
+#   * on demand: Actions > Extended checks > Run workflow (any branch), or label a pull request `ci:extended`
+#     (labeling it again, after removing the label, reruns it). Do this before a release and for a change
+#     that touches portable C code, the build scripts or the host-test setup.
+#
+# Jobs (each is a build the per-PR CI in ci.yml leaves out):
+#   sanitize       The ctest suite under AddressSanitizer + UndefinedBehaviorSanitizer (ci.yml runs it only for
+#                  parser changes on pull requests).
+#   boards         Lists the boards (scripts/list-boards.py).
+#   experimental   The development firmware of every `experimental` board and its headroom floor. Allowed to
+#                  fail (continue-on-error): a Reference board never blocks anything.
+#
+# Releases are built, signed and verified by release.yml, which also stays on GitHub-hosted runners.
+
+name: Extended checks
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+# A label other than `ci:extended` starts a run that skips every job; it gets its own group, so it cannot cancel a real run.
+concurrency:
+  group: extended-${{ github.ref }}-${{ github.event_name == 'pull_request' && github.event.label.name != 'ci:extended' && github.run_id || 'run' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  sanitize:
+    name: Host tests (ASan + UBSan, Clang)
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci:extended'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r scripts/requirements.txt
+      - uses: ./.github/actions/setup-clang
+      - uses: ./.github/actions/setup-ccache
+        with:
+          name: sanitize
+      - name: Run the ctest suite under AddressSanitizer and UndefinedBehaviorSanitizer
+        run: python ./scripts/run-tests.py --sanitize
+      - name: Upload the log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sanitize-failure
+          path: tests/build-san/run-tests.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  boards:
+    name: Boards
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci:extended'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      experimental: ${{ steps.list.outputs.experimental }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: python3 scripts/list-boards.py --github-output
+
+  experimental:
+    name: Firmware (${{ matrix.board }}, experimental)
+    needs: boards
+    if: needs.boards.outputs.experimental != '[]'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(needs.boards.outputs.experimental) }}
+    env:
+      BOARD: ${{ matrix.board }}
+      PICO_SDK_PATH: /home/runner/pico-sdk
+      ARM_TOOLCHAIN_DIR: /home/runner/arm-gnu-toolchain
+      PICOTOOL_ROOT: /home/runner/picotool-root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Ninja
+        run: python -m pip install "ninja>=1.11,<2"
+      - name: Fetch the Pico SDK, Arm toolchain and picotool (versions and hashes from versions.env)
+        uses: ./.github/actions/fetch-toolchain
+        with:
+          pico-sdk-path: ${{ env.PICO_SDK_PATH }}
+          arm-toolchain-dir: ${{ env.ARM_TOOLCHAIN_DIR }}
+          picotool-root: ${{ env.PICOTOOL_ROOT }}
+      - name: Build the firmware
+        run: python ./scripts/build.py --werror --board "$BOARD"
+      - name: Main-SRAM headroom (fails under the board's floor)
+        run: python ./scripts/report-memory.py --board "$BOARD" --board-floor
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: experimental-failure-${{ matrix.board }}
+          path: |
+            build*/build.log
+          retention-days: 7
+          if-no-files-found: ignore

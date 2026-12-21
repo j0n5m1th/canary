@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "order": 0,
+  "landscape": { "grid": [8, 4] },
+  "portrait": { "grid": [4, 8] },
+  "widgets": [
+    {
+      "type": "pose2d",
+      "topic": "/DriveState/Pose",
+      "label": "Robot Pose",
+      "landscape": { "at": [0, 0], "size": [4, 1] },
+      "portrait": { "at": [0, 0], "size": [4, 1] }
+    },
+    {
+      "type": "numeric",
+      "topic": "/DriveState/OdometryFrequency",
+      "label": "Odom Hz",
+      "decimals": 1,
+      "landscape": { "at": [4, 0], "size": [4, 1] },
+      "portrait": { "at": [0, 1], "size": [4, 1] }
+    },
+    {
+      "type": "command_button",
+      "topic": "/Tunables/hi",
+      "label": "hi",
+      "landscape": { "at": [0, 1], "size": [4, 1] },
+      "portrait": { "at": [0, 2], "size": [4, 1] }
+    },
+    {
+      "type": "voltage_view",
+      "topic": "/Telemetry/batteryVoltage",
+      "label": "Battery",
+      "landscape": { "at": [4, 1], "size": [4, 1] },
+      "portrait": { "at": [0, 3], "size": [4, 1] }
+    },
+    {
+      "type": "numeric",
+      "topic": "/Robot/A_DRIVETRAIN/Pigeon/AccelerationX",
+      "label": "Accel X",
+      "decimals": 1,
+      "landscape": { "at": [0, 2], "size": [2, 1] },
+      "portrait": { "at": [0, 4], "size": [2, 1] }
+    },
+    {
+      "type": "numeric",
+      "topic": "/Robot/A_DRIVETRAIN/Pigeon/AccelerationY",
+      "label": "Accel Y",
+      "decimals": 1,
+      "landscape": { "at": [2, 2], "size": [2, 1] },
+      "portrait": { "at": [2, 4], "size": [2, 1] }
+    },
+    {
+      "type": "numeric",
+      "topic": "/Robot/A_DRIVETRAIN/Pigeon/Pitch",
+      "label": "Pitch",
+      "decimals": 1,
+      "landscape": { "at": [4, 2], "size": [2, 1] },
+      "portrait": { "at": [0, 5], "size": [2, 1] }
+    },
+    {
+      "type": "numeric",
+      "topic": "/Robot/A_DRIVETRAIN/Pigeon/Roll",
+      "label": "Roll",
+      "decimals": 1,
+      "landscape": { "at": [6, 2], "size": [2, 1] },
+      "portrait": { "at": [2, 5], "size": [2, 1] }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "host-tests",
+      "displayName": "Host tests",
+      "description": "The host-side unit tests in tests/build, with the host's own compiler. What scripts/run-tests.py configures. Run cmake from the tests/ folder.",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CANARY_WERROR": "OFF"
+      }
+    },
+    {
+      "name": "host-tests-sanitize",
+      "displayName": "Host tests under ASan + UBSan",
+      "description": "The same tests built with AddressSanitizer and UndefinedBehaviorSanitizer in tests/build-san. GCC or Clang only. What scripts/run-tests.py --sanitize configures.",
+      "inherits": "host-tests",
+      "binaryDir": "${sourceDir}/build-san",
+      "cacheVariables": {
+        "CANARY_SANITIZE": "ON"
+      }
+    },
+    {
+      "name": "host-fuzz",
+      "displayName": "libFuzzer harnesses",
+      "description": "The network-parser fuzz harnesses (tests/fuzz/) in tests/build-fuzz. Needs Clang. What scripts/run-fuzz.py configures.",
+      "binaryDir": "${sourceDir}/build-fuzz",
+      "cacheVariables": {
+        "CANARY_FUZZ": "ON",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "host-tests",
+      "configurePreset": "host-tests",
+      "configuration": "Debug"
+    },
+    {
+      "name": "host-tests-sanitize",
+      "configurePreset": "host-tests-sanitize",
+      "configuration": "Debug"
+    },
+    {
+      "name": "host-fuzz",
+      "configurePreset": "host-fuzz",
+      "configuration": "Debug"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "host-tests",
+      "configurePreset": "host-tests",
+      "configuration": "Debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "host-tests-sanitize",
+      "configurePreset": "host-tests-sanitize",
+      "configuration": "Debug",
+      "output": { "outputOnFailure": true },
+      "environment": {
+        "ASAN_OPTIONS": "strict_string_checks=1:detect_stack_use_after_return=1",
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/builder.css";
+---
+<Base title="Builder" description="Design custom pages for your Canary board in the browser, using the board's own page code, then export the JSON or the robot code that publishes it." app>
+  <div id="builder-root"></div>
+</Base>
+<script>
+  import { mount } from "svelte";
+  import Builder from "../apps/builder/Builder.svelte";
+  mount(Builder, { target: document.getElementById("builder-root")! });
+</script>

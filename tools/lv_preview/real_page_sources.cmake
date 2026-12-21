@@ -1,0 +1,84 @@
+# The REAL page code as one source list: page_manager, page_loader, the strict page parser, every NT4-bound
+# widget and the LVGL widgets under them, against the host fakes in tests/fakes/. The host tests build their
+# canary_pages libraries from it (tests/cmake/libs.cmake); golden_render (here) and the web flasher's page
+# builder preview (tools/pagebuilder/, built to WebAssembly) both include this file so they cannot drift
+# apart. Expects REPO_ROOT, SRC_DIR and FAKES_DIR to be set.
+set(CANARY_REAL_PAGE_SOURCES
+  ${SRC_DIR}/pages/page_manager.cpp
+  ${SRC_DIR}/pages/widget_factory.cpp
+  ${SRC_DIR}/pages/mounted_page.cpp
+  ${SRC_DIR}/pages/page_presentation.cpp
+  ${SRC_DIR}/pages/widget_size_guard.cpp
+  ${SRC_DIR}/auto_selectable/auto_selectable_discovery.cpp
+  ${SRC_DIR}/auto_selectable/auto_selectable_widget.cpp
+  ${SRC_DIR}/swerve/swerve_source.cpp
+  ${SRC_DIR}/widgets/page_modal.cpp
+  ${SRC_DIR}/pages/swipe_tiers.cpp
+  ${SRC_DIR}/pages/active_page_decision.cpp
+  ${SRC_DIR}/pages/held_page.cpp
+  ${SRC_DIR}/pages/swipe_navigation.cpp
+  ${SRC_DIR}/pages/page_registry.cpp
+  ${SRC_DIR}/pages/page_loader.cpp
+  ${SRC_DIR}/pages/page_def_json.c
+  ${SRC_DIR}/nt4/nt4_router.c
+  ${SRC_DIR}/nt4_widgets/nt4_boolean_box.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_chassis_velocities.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_color_view.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_command_button.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_toggle_switch.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_number_slider.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_selectable.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_selectable_view.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_button_group_view.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_control_word_bool_box.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_double_key_value.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_field.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_match_time.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_number_bar.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_numeric_key_value.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_pose2d.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_radial_gauge.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_string_key_value.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_swerve_chassis.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_voltage_view.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_bandwidth_view.cpp
+  ${SRC_DIR}/nt4_widgets/nt4_camera_stream.cpp
+  ${FAKES_DIR}/fake_camera_stream.cpp
+  ${SRC_DIR}/widgets/lv_key_value.cpp
+  ${SRC_DIR}/widgets/lv_card_row.cpp
+  ${SRC_DIR}/widgets/lv_polled_key_value.cpp
+  ${SRC_DIR}/widgets/lv_boolean_box.cpp
+  ${SRC_DIR}/widgets/lv_can_status.cpp
+  ${SRC_DIR}/widgets/lv_canivore_status.cpp
+  ${SRC_DIR}/widgets/lv_channel_status.cpp
+  ${SRC_DIR}/widgets/lv_readout.cpp
+  ${SRC_DIR}/widgets/lv_bar_gauge.cpp
+  ${SRC_DIR}/widgets/lv_radial_gauge.cpp
+  ${SRC_DIR}/widgets/lv_match_time.cpp
+  ${SRC_DIR}/widgets/lv_color_view.cpp
+  ${SRC_DIR}/widgets/lv_field.cpp
+  ${SRC_DIR}/widgets/lv_command_button.cpp
+  ${SRC_DIR}/widgets/lv_toggle_switch.cpp
+  ${SRC_DIR}/widgets/lv_click_guard.cpp
+  ${SRC_DIR}/widgets/lv_selectable.cpp
+  ${SRC_DIR}/widgets/lv_modal_overlay.cpp
+  ${SRC_DIR}/widgets/lv_button_group.cpp
+  ${SRC_DIR}/widgets/lv_theme_canary.cpp
+  ${SRC_DIR}/widgets/lv_alerts_list.cpp
+  ${SRC_DIR}/widgets/lv_alert_count.cpp
+  ${SRC_DIR}/widgets/lv_connection_splash.cpp
+  ${SRC_DIR}/widgets/lv_page_indicator.cpp
+  ${SRC_DIR}/widgets/lv_safe_area_calibration.cpp
+  ${SRC_DIR}/img/field26_img.c
+  ${SRC_DIR}/wpilib/control_word.c
+  ${SRC_DIR}/debug_log.c
+  ${SRC_DIR}/alerts/alerts_table.c
+  ${SRC_DIR}/alerts/alerts_protocol.c
+  ${SRC_DIR}/alerts/alerts_providers.cpp
+  ${FAKES_DIR}/fake_networktables_ws.c
+  ${SRC_DIR}/nt4/nt4_subscriptions.c
+  ${SRC_DIR}/nt4/nt4_clock_sync.c
+  ${FAKES_DIR}/fake_diagnostics.cpp
+  ${FAKES_DIR}/fake_systemcore_diag_client.cpp
+  ${FAKES_DIR}/fake_radio_client.cpp
+)

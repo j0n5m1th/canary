@@ -1,0 +1,143 @@
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Linker files
+*.ilk
+
+# Debugger Files
+*.pdb
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+*.so.*
+
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Build directories
+build/
+Build/
+build-*/
+
+# libFuzzer crash inputs (scripts/run-fuzz.py)
+tests/fuzz/crashes/
+
+# Distributable firmware staged by scripts/build.py --release (build-release/ is covered above)
+dist/
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+install_manifest.txt
+compile_commands.json
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+*.swp
+
+# Python bytecode cache (scripts/ is plain Python)
+__pycache__/
+*.pyc
+
+# Python virtual environments made inside the clone (docs/developing.md puts one in ~/.venvs/canary)
+.venv/
+venv/
+
+# vcpkg
+vcpkg_installed/
+
+# debug information files
+*.dwo
+
+# test output & cache
+Testing/
+.cache/
+
+# Script-generated logs (build.py/run-tests.py write into build/ and
+# tests/build/, already covered above; udp-log-listen.py's default
+# captures land here). *.log above already covers all of these by
+# extension -- kept explicit for clarity.
+logs/
+
+build
+!.vscode/*
+
+reference/
+# Local Systemcore SSH settings (see .env.example)
+.env
+.env.*
+!.env.example
+
+# Secrets: signing keys (the release key lives outside the repo) and Cloudflare/wrangler local state
+*.pem
+*.key
+*.p12
+*.pfx
+release-key*
+.dev.vars
+.dev.vars.*
+.wrangler/
+
+# Promo video pipeline (tools/promo): everything it generates stays out of git.
+# Renders go to build/promo/ and dist/promo/ (already ignored above); these cover stray copies.
+*.rgb
+tools/promo/captures/
+tools/promo/**/*.mp4
+tools/promo/**/*.webm
+tools/promo/**/*.gif
+
+# Serena MCP local state
+.serena/
+
+# Site (web flasher and page builder)
+site/node_modules/
+site/dist/
+site/.astro/
+
+# Page builder WebAssembly module (scripts/build-pagebuilder-wasm.py); built in CI, never committed
+site/public/pagebuilder/
+
+# Playwright
+site/test-results/
+site/playwright-report/
+.desloppify/
+
+# Local tool state and scratch: never a maintained top-level concern
+plans/
+scorecard.png
+scratch/
+
+# Scratch directories of site/test/hosting.test.ts
+site/.test-tmp/
+
+# Local reference notes, not pushed
+notes/

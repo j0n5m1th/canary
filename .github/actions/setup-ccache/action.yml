@@ -1,0 +1,53 @@
+# Compiler cache for a C/C++ job on a GitHub-hosted Linux runner: installs ccache if the image lacks it,
+# restores the cache, and exports what makes CMake use it (CMAKE_<LANG>_COMPILER_LAUNCHER, read by every
+# CMake configure in the job, including the ones scripts/build.py and scripts/run-tests.py start).
+#
+# The job saves the cache itself, last, so the save can be limited to the default branch (a composite action
+# cannot run a step at the end of the job):
+#
+#   - uses: ./.github/actions/setup-ccache
+#     with: { name: native }
+#   ... build ...
+#   - if: github.ref == 'refs/heads/master'   # success only: a failed build is not worth saving
+#     uses: actions/cache/save@<pin>
+#     with: { path: ~/.cache/ccache, key: ccache-native-${{ runner.arch }}-${{ github.sha }} }
+#
+# Pull requests restore master's newest cache (the restore key is the prefix), so a pull request recompiles
+# only what it changed. Source paths are the same on every run (/home/runner/work/<repo>/<repo>), which
+# ccache needs for a hit.
+
+name: Set up ccache
+description: ccache installed, its cache restored, and CMake pointed at it.
+
+inputs:
+  name:
+    description: Cache name, one per kind of build (native, sanitize, firmware-dev, ...). Part of the key.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install ccache if the runner image does not have it
+      shell: bash
+      run: command -v ccache >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ccache; }
+
+    - name: Restore the compiler cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ccache
+        key: ccache-${{ inputs.name }}-${{ runner.arch }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.name }}-${{ runner.arch }}-
+
+    - name: Point CMake at ccache
+      shell: bash
+      run: |
+        {
+          echo "CCACHE_DIR=$HOME/.cache/ccache"
+          echo "CCACHE_MAXSIZE=300M"
+          echo "CCACHE_COMPRESS=1"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_ASM_COMPILER_LAUNCHER=ccache"
+        } >> "$GITHUB_ENV"
+        mkdir -p "$HOME/.cache/ccache"
+        ccache --zero-stats

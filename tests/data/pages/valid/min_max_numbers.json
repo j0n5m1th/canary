@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "order": 10,
+  "landscape": {"grid": [8, 4]},
+  "portrait": {"grid": [4, 8]},
+  "widgets": [
+    {
+      "type": "number_bar",
+      "topic": "/Robot/Arm/Angle",
+      "label": "Arm",
+      "min": -1.5,
+      "max": 1e2,
+      "decimals": 1,
+      "unit": "deg",
+      "landscape": {"at": [0, 0], "size": [2, 2]},
+      "portrait": {"at": [0, 0], "size": [2, 2]}
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/Shooter/Rpm",
+      "label": "RPM",
+      "min": -1E-3,
+      "max": 2.5e+3,
+      "decimals": 0,
+      "unit": "rpm",
+      "landscape": {"at": [2, 0], "size": [2, 2]},
+      "portrait": {"at": [2, 0], "size": [2, 2]}
+    },
+    {
+      "type": "number_slider",
+      "topic": "/Robot/Speed",
+      "label": "Speed",
+      "min": -100,
+      "max": 100,
+      "decimals": 2,
+      "unit": "x",
+      "landscape": {"at": [4, 0], "size": [2, 2]},
+      "portrait": {"at": [0, 2], "size": [2, 2]}
+    },
+    {
+      "type": "number_bar",
+      "topic": "/Robot/Arm/Angle",
+      "label": "Arm",
+      "min": -0,
+      "max": 0.001,
+      "decimals": 1,
+      "unit": "deg",
+      "landscape": {"at": [6, 0], "size": [2, 2]},
+      "portrait": {"at": [2, 2], "size": [2, 2]}
+    },
+    {
+      "type": "number_slider",
+      "topic": "/Robot/Speed",
+      "label": "Speed",
+      "min": -12345.6789,
+      "max": 98765.4321,
+      "decimals": 2,
+      "unit": "x",
+      "landscape": {"at": [0, 2], "size": [2, 2]},
+      "portrait": {"at": [0, 4], "size": [2, 2]}
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/Shooter/Rpm",
+      "label": "RPM",
+      "min": -3.14159,
+      "max": 3.14159,
+      "decimals": 0,
+      "unit": "rpm",
+      "landscape": {"at": [2, 2], "size": [2, 2]},
+      "portrait": {"at": [2, 4], "size": [2, 2]}
+    },
+    {
+      "type": "number_bar",
+      "topic": "/Robot/Arm/Angle",
+      "label": "Arm",
+      "min": 1.5E+0,
+      "max": 1.6e0,
+      "decimals": 1,
+      "unit": "deg",
+      "landscape": {"at": [4, 2], "size": [2, 2]},
+      "portrait": {"at": [0, 6], "size": [2, 2]}
+    },
+    {
+      "type": "number_bar",
+      "topic": "/Robot/Arm/Angle",
+      "label": "Arm",
+      "min": -1e300,
+      "max": 1e300,
+      "decimals": 1,
+      "unit": "deg",
+      "landscape": {"at": [6, 2], "size": [2, 2]},
+      "portrait": {"at": [2, 6], "size": [2, 2]}
+    }
+  ]
+}

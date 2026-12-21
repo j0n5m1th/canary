@@ -1,0 +1,18 @@
+[Unit]
+Description=Canary web app (page builder and docs)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/usr/local/bin/canary
+ExecStart=/usr/bin/env python3 /usr/local/bin/canary/serve.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

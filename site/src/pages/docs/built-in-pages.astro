@@ -1,0 +1,35 @@
+---
+import Docs from "../../layouts/Docs.astro";
+import Shot from "../../components/Shot.astro";
+import "../../styles/prose.css";
+const pages = [
+  { id: "pre-match", shot: "pre-match_ready", title: "Pre-Match", body: "The page shown once the board connects, unless the robot program asks for another: what a drive team checks before a match. The autonomous selectable, whether robot code is running, whether a Driver Station and the FMS are attached, and how many alerts are active. The board picks up your autonomous selectable on its own: name a Tunables Selectable anything with \"auto\" in it, like \"Auto Selectable\"." },
+  { id: "overview", shot: "overview-data", title: "Overview", body: "Team number, battery voltage, the Systemcore's WiFi and Ethernet addresses and a CAN summary of every bus." },
+  { id: "fms", shot: "fms", title: "FMS", body: "Alliance color and the driver station's enabled, e-stopped, FMS-attached and DS-attached state." },
+  { id: "swerve", shot: "swerve-driving", title: "Swerve", body: "The Swerve page: swerve drivetrain telemetry from CTRE, YAGSL or AdvantageKit, whichever the robot runs; the board detects it, with nothing to set. It shows the robot's pose and its velocity (chassis speeds). Heading in the pose is the robot's orientation, the way it is facing, not its direction of travel. The Field page shows pose only." },
+  { id: "field", shot: "field-driving", title: "Field", body: "A full-page top-down field map with the robot drawn at its pose, outlined in the alliance color. The pose is position and heading. Heading is the robot's orientation, the way it is facing, not its direction of travel. This page shows that pose only. Pose and velocity together are on the Swerve page." },
+  { id: "alerts", shot: "alerts-active", title: "Alerts", body: "The Systemcore's active alerts." },
+  { id: "radio", shot: "radio", title: "Radio", body: "The robot radio's WiFi link statistics." },
+  { id: "system", shot: "system", title: "System", body: "Systemcore health at a glance: CPU load, temperature, free disk and RAM, and any I/O faults." },
+  { id: "factory", shot: "factory", title: "Factory", body: "A bench check on one screen: team, addresses, battery, CAN, and the USB, I/O and I2C status. Use it to confirm a Systemcore is healthy before it goes on a robot." },
+];
+const headings = pages.map((p) => ({ depth: 2, slug: p.id, text: p.title }));
+---
+<Docs title="Built-in pages" description="The pages Canary shows with no setup." headings={headings}>
+  <p>These pages are part of the firmware and need no configuration. Swipe left and right to move between them. The pictures are renders of the firmware's real page code.</p>
+  <p>Restart robot code and reboot the Systemcore live in the System menu, which a long press opens. Hold <strong>Restart robot code</strong> or <strong>Reboot Systemcore</strong> to confirm. They are not a swipe tier, so they are not in this list: not a built-in page, and not their own group of pages. The System page below is a health readout. See <a href="/docs/getting-started/#use-it">Getting started</a>.</p>
+  {pages.map((p) => (
+    <section class="page">
+      <h2 id={p.id}>{p.title}</h2>
+      <div class="row">
+        <div class="pic"><Shot name={p.shot} alt={`The ${p.title} page`} width={456} /></div>
+        <p>{p.body}</p>
+      </div>
+    </section>
+  ))}
+</Docs>
+<style>
+  .row { display: grid; grid-template-columns: minmax(0, 18rem) 1fr; gap: 1.5rem; align-items: center; }
+  .row p { margin: 0; }
+  @media (max-width: 40rem) { .row { grid-template-columns: 1fr; } }
+</style>

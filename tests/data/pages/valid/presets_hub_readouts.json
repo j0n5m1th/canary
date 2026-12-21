@@ -1,0 +1,202 @@
+{
+  "version": 1,
+  "order": 12,
+  "landscape": {
+    "grid": [
+      8,
+      4
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "fault_counts",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "imu_attitude",
+      "landscape": {
+        "at": [
+          2,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "imu_motion",
+      "landscape": {
+        "at": [
+          4,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "net_wlan0",
+      "landscape": {
+        "at": [
+          6,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "net_eth0",
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "can_fps",
+      "landscape": {
+        "at": [
+          2,
+          2
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          5
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "robot_info",
+      "landscape": {
+        "at": [
+          4,
+          2
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          6
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "mc_banks",
+      "landscape": {
+        "at": [
+          6,
+          2
+        ],
+        "size": [
+          2,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          7
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    }
+  ]
+}

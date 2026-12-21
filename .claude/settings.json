@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "frc-toolkit": {
+      "source": { "source": "github", "repo": "j0n5m1th/frc-agent-toolkit" }
+    }
+  },
+  "enabledPlugins": {
+    "frc-toolkit@frc-toolkit": true
+  }
+}

@@ -1,0 +1,3 @@
+    /* None yet. Add this board's objects here, as linker patterns (see src/boards/amoled164/text_excludes.incl),
+       only after profiling shows they are hot (CANARY_PC_SAMPLE, scripts/dev/pc-profile.py) and
+       python scripts/report-memory.py --board <id> shows the headroom to spare. */

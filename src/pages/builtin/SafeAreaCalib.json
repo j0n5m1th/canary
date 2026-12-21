@@ -1,0 +1,27 @@
+{
+  "key": "SafeAreaCalib",
+  "comment": "A full-page corner-bracket overlay for tuning kPageBezelClearancePx (page_manager.h)\nagainst the real panel's rounded corners -- see widgets/lv_safe_area_calibration.h. One\nwidget, 1x1, filling the page. Not NT4-bound: topic unused (nullptr).\n\nA bench tool, not a driver page: it is hidden (PageDescriptor::hidden), so swipe\nnavigation and the page indicator skip it the way they skip \"diagnostics\", and it can't be\nlanded on by accident. Select it by writing its key to the active-page NT4 topic\n(PAGE_MANAGER_ACTIVE_PAGE_TOPIC), e.g.\npython scripts/nt4-client.py --host <ip> set /Canary/ActivePage SafeAreaCalib\nIt is registered so the host tests that walk kBuiltinPages (page activation within LVGL's\nmemory budget, subscription balance, the bezel-clearance check) cover it.",
+  "hidden": true,
+  "landscape": {
+    "grid": [
+      1,
+      1
+    ]
+  },
+  "portrait": "same",
+  "widgets": [
+    {
+      "type": "safe_area_calibration",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+{
+  "key": "System",
+  "comment": "From the hub's \"/sys/*\" table: CPU/Temp/Disk/RAM/OS are plain fields; Faults combines\nevery field of the raw struct:IOFaults value (\"/sys/faults/data\") into one row rather than\none widget per fault. The hub's EMMC status (systemcore_diag_provide_emmc_status) is not\nshown: the OS name needs that row.\n\nWhat has to be readable in full here: the OS image name, which is the long\none -- \"limelightosr-2027.0.0-alpha14\" is 29 characters, about 357 px at the\n24 px card font, and a newer one may be longer -- and the fault list (\"Brownout,\nIO, RSL, USB, Display, IMU\" with every fault active). Neither fits a half-width\ncard (175 px of value), so each gets a whole-width card and may continue on a\nsecond line (wrap_value) instead of ending in \"...\": the variant (\"limelightosr\"\nvs \"limelightos\") and the release are exactly what a person opens this page for.\n\nStandard 8x4 grid (landscape): CPU | Temp, Disk | RAM, then OS and Faults each\nacross a whole row (63 px tall, room for two lines). Portrait (4x8) stacks CPU,\nTemp, Disk and RAM one row each, and gives OS and Faults two rows apiece, so\nthe narrower card's longer wrap (OS two lines, Faults up to three) has the\nheight it needs.",
+  "landscape": {
+    "grid": [
+      8,
+      4
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "local_text",
+      "label": "CPU",
+      "source": "systemcore_diag_provide_cpu_percent",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Temp",
+      "source": "systemcore_diag_provide_temp_celsius",
+      "landscape": {
+        "at": [
+          4,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Disk Avail",
+      "source": "systemcore_diag_provide_storage_avail",
+      "landscape": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "RAM Avail",
+      "source": "systemcore_diag_provide_ram_avail",
+      "landscape": {
+        "at": [
+          4,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "OS",
+      "source": "systemcore_diag_provide_osver",
+      "wrap": true,
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          8,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Faults",
+      "source": "systemcore_diag_provide_faults",
+      "wrap": true,
+      "landscape": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          8,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          6
+        ],
+        "size": [
+          4,
+          2
+        ]
+      }
+    }
+  ]
+}

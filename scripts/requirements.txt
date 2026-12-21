@@ -1,0 +1,9 @@
+# Script runtime dependencies, pinned to the versions the host tests and scripts were last run with
+# (Python 3.13, the version CI and release use) so a fresh setup reproduces the same tools.
+#   pip install -r scripts/requirements.txt
+# Bump a pin deliberately: run scripts/run-tests.py and the NT4 scripts after.
+paramiko==5.1.0
+pyntcore==2026.2.2
+Pillow==13.0.0
+cryptography==51.0.1
+jsonschema==4.26.0
