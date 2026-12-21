@@ -1,0 +1,74 @@
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           {
+  "version": 1,
+  "order": 10,
+  "landscape": {"grid": [8, 4]},
+  "portrait": {"grid": [4, 8]},
+  "widgets": [
+    {
+      "type": "boolean",
+      "topic": "/Robot/Enabled",
+      "label": "Enabled",
+      "landscape": {"at": [0, 0], "size": [2, 2]},
+      "portrait": {"at": [0, 0], "size": [2, 2]}
+    },
+    {
+      "type": "numeric",
+      "topic": "/Robot/Shot/Distance",
+      "label": "Dist",
+      "decimals": 2,
+      "unit": " m",
+      "landscape": {"at": [2, 0], "size": [2, 2]},
+      "portrait": {"at": [2, 0], "size": [2, 2]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [4, 0], "size": [2, 2]},
+      "portrait": {"at": [0, 2], "size": [2, 2]}
+    },
+    {
+      "type": "pose2d",
+      "topic": "/Robot/Pose",
+      "label": "Pose",
+      "landscape": {"at": [6, 0], "size": [2, 2]},
+      "portrait": {"at": [2, 2], "size": [2, 2]}
+    },
+    {
+      "type": "voltage_view",
+      "topic": "/Robot/Battery",
+      "label": "Battery",
+      "landscape": {"at": [0, 2], "size": [2, 2]},
+      "portrait": {"at": [0, 4], "size": [2, 2]}
+    },
+    {
+      "type": "number_bar",
+      "topic": "/Robot/Arm/Angle",
+      "label": "Arm",
+      "min": 0,
+      "max": 90,
+      "decimals": 1,
+      "unit": "deg",
+      "landscape": {"at": [2, 2], "size": [2, 2]},
+      "portrait": {"at": [2, 4], "size": [2, 2]}
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Robot/Shooter/Rpm",
+      "label": "RPM",
+      "min": 0,
+      "max": 6000,
+      "decimals": 0,
+      "unit": "rpm",
+      "landscape": {"at": [4, 2], "size": [2, 2]},
+      "portrait": {"at": [0, 6], "size": [2, 2]}
+    },
+    {
+      "type": "match_time",
+      "topic": "/Robot/MatchTime",
+      "label": "Time",
+      "landscape": {"at": [6, 2], "size": [2, 2]},
+      "portrait": {"at": [2, 6], "size": [2, 2]}
+    }
+  ]
+}

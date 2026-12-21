@@ -1,0 +1,16 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
+    "types": ["node", "w3c-web-usb"]
+  },
+  "include": [".astro/types.d.ts", "src", "test", "tools", "e2e", "playwright.config.ts", "astro.config.mjs"],
+  "exclude": ["dist"]
+}

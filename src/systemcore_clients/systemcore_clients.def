@@ -1,0 +1,16 @@
+// The Systemcore clients, one line per client, in poll order:
+//
+//   SYSTEMCORE_CLIENT(name)   -> name_init() and name_poll()
+//
+// systemcore_clients.h expands the list into init() and poll() as plain direct calls (no table is
+// read in the main loop). The Hub client is first; the radio client learns the radio's address from
+// the Hub client's phone-home (systemcore_diag_provide_eth_ip() answers false until it has
+// arrived), so the order is preference, not requirement. The four HTTP clients are each gated on
+// the main NT4 link and the Robot-contact lock (network/http_poller.h).
+//
+// No include guard on purpose: the file is included once per expansion of SYSTEMCORE_CLIENT.
+SYSTEMCORE_CLIENT(systemcore_diag_client)
+SYSTEMCORE_CLIENT(hwmon_client)
+SYSTEMCORE_CLIENT(wifi_ap_client)
+SYSTEMCORE_CLIENT(radio_client)
+SYSTEMCORE_CLIENT(pkg_version_client)

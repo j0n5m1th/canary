@@ -1,0 +1,21 @@
+# Runs the same formatter CI checks (scripts/format.py: clang-format for C/C++, ruff for Python,
+# and LF line endings on every text file).
+#   pip install -r scripts/requirements-dev.txt
+#   pre-commit install
+# A commit that needs formatting is stopped after the files are fixed in place: re-add them and
+# commit again. `python scripts/format.py` formats everything by hand; `--check` only reports.
+repos:
+  - repo: local
+    hooks:
+      - id: format
+        name: clang-format + ruff (scripts/format.py)
+        entry: python scripts/format.py
+        language: system
+        types: [text]
+        pass_filenames: true
+      - id: docs
+        name: docs consistency (scripts/check-docs.py)
+        entry: python scripts/check-docs.py
+        language: system
+        files: '\.md$|^tests/scripts/test_(glossary|adr|prose|docs)'
+        pass_filenames: false

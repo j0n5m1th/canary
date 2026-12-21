@@ -1,0 +1,137 @@
+// The list of widget kinds a custom page may use: one line per kind, in enum order (the order is the
+// enumerator's value; append, don't reorder). The `type` strings are wire names: custom pages
+// already in the field name them.
+//
+//   PAGE_KIND(id, name, default_label, required, optional, widget, wire)
+//
+//   id             the enumerator, PAGE_DEF_KIND_<id>
+//   name           the `type` string a page publishes
+//   default_label  a preset's label when the widget gives none; NULL for every other kind
+//   required       the members the kind must have (an OR of FIELD_* below)
+//   optional       the members it may have; any other member is forbidden
+//   widget         the WidgetType (widget_types.def) a page_loader.cpp widget of this kind is
+//   wire           what page_loader.cpp sets on the descriptor for a kind that reads the board's own
+//                  sources (a preset): NO_WIRE, WIRE(fn) (the provider member the fn's type picks),
+//                  WIRE_WRAPPED(fn) (a text provider whose long value wraps onto a second line),
+//                  or WIRE_CONTROL_WORD(fn, topic) (a field of the ControlWord topic the row names)
+//
+// The includer defines PAGE_KIND and whatever columns it reads: pages/page_def_json.h builds the
+// enum (id), page_def_json.c the parser's tables (name, default_label, required, optional, with
+// FIELD_*, FIELDS_* defined there), page_loader.cpp the widget table (widget, wire, with the wire
+// macros defined there). A column an includer does not read is ignored, so the file works from C and
+// C++ (the widget and wire columns name C++ things and must never be expanded from C). Board-only
+// widget kinds (the swerve diagram, the field map, ...) are not here: page_def_json.c's
+// kBuiltinOnlyKinds names them, so the parser can say "builtin_only" rather than "unknown_kind".
+//
+// No include guard on purpose: the file is included once per expansion of PAGE_KIND.
+
+// Generic kinds: each reads a NetworkTables topic the page names.
+PAGE_KIND(BOOLEAN, "boolean", NULL, FIELDS_TOPIC_LABEL, FIELD_INVERT,
+          kNT4BooleanBox, NO_WIRE)
+PAGE_KIND(NUMERIC, "numeric", NULL, FIELDS_TOPIC_LABEL | FIELD_DECIMALS, FIELD_UNIT,
+          kNT4NumericKeyValue, NO_WIRE)
+PAGE_KIND(STRING, "string", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4StringKeyValue, NO_WIRE)
+PAGE_KIND(POSE2D, "pose2d", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4Pose2d, NO_WIRE)
+PAGE_KIND(VOLTAGE_VIEW, "voltage_view", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4VoltageView, NO_WIRE)
+PAGE_KIND(NUMBER_BAR, "number_bar", NULL, FIELDS_RANGE, FIELD_UNIT,
+          kNT4NumberBar, NO_WIRE)
+PAGE_KIND(RADIAL_GAUGE, "radial_gauge", NULL, FIELDS_RANGE, FIELD_UNIT,
+          kNT4RadialGauge, NO_WIRE)
+PAGE_KIND(MATCH_TIME, "match_time", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4MatchTime, NO_WIRE)
+PAGE_KIND(COLOR_VIEW, "color_view", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4ColorView, NO_WIRE)
+PAGE_KIND(COMMAND_BUTTON, "command_button", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4CommandButton, NO_WIRE)
+PAGE_KIND(SELECTABLE, "selectable", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4Selectable, NO_WIRE)
+PAGE_KIND(BUTTON_GROUP, "button_group", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4ButtonGroup, NO_WIRE)
+PAGE_KIND(TOGGLE_SWITCH, "toggle_switch", NULL, FIELDS_TOPIC_LABEL, FIELDS_NONE,
+          kNT4ToggleSwitch, NO_WIRE)
+PAGE_KIND(NUMBER_SLIDER, "number_slider", NULL, FIELDS_RANGE, FIELD_UNIT,
+          kNT4NumberSlider, NO_WIRE)
+// Kinds that read no topic: the board's own CAN state. A custom page's can_status always
+// reads the Systemcore link, like the built-in Overview page's.
+PAGE_KIND(CAN_STATUS, "can_status", NULL, FIELD_LABEL, FIELDS_NONE,
+          kLocalCanStatus, WIRE(systemcore_diag_provide_can_status))
+// Reads the hub for the CANivore its `label` (the CANbus name) names.
+PAGE_KIND(CANIVORE, "canivore", NULL, FIELD_LABEL, FIELDS_NONE,
+          kLocalCanivoreStatus, WIRE(systemcore_diag_provide_canivore_status))
+// Presets: a value the board reads from its own sources (not a NetworkTables topic the page
+// names), so they take no `topic`, and their `label` is optional.
+PAGE_KIND(BATTERY, "battery", "Battery", FIELDS_NONE, FIELD_LABEL,
+          kNT4VoltageView, WIRE(systemcore_diag_provide_battery_volts))
+PAGE_KIND(ETH0_IP, "eth0_ip", "eth0 IP", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE(systemcore_diag_provide_eth_ip))
+PAGE_KIND(WIFI_IP, "wifi_ip", "WiFi IP", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE(systemcore_diag_provide_wifi_ip))
+PAGE_KIND(TEAM_NUMBER, "team_number", "Team", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE(systemcore_diag_provide_team))
+PAGE_KIND(RADIO_SSID, "radio_ssid", "Radio SSID", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE(radio_provide_ssid))
+PAGE_KIND(CODE_RUNNING, "code_running", "Code Running", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_code_running))
+PAGE_KIND(DS_CONNECTED, "ds_connected", "DS Connected", FIELDS_NONE, FIELD_LABEL,
+          kNT4ControlWordBoolBox,
+          WIRE_CONTROL_WORD(control_word_is_ds_attached, "/DriverStation/ControlWord"))
+PAGE_KIND(FMS_CONNECTED, "fms_connected", "FMS Connected", FIELDS_NONE, FIELD_LABEL,
+          kNT4ControlWordBoolBox,
+          WIRE_CONTROL_WORD(control_word_is_fms_attached, "/DriverStation/ControlWord"))
+PAGE_KIND(ALERT_COUNT, "alert_count", "Alert Count", FIELDS_NONE, FIELD_LABEL,
+          kAlertCount, NO_WIRE)
+PAGE_KIND(USB_OK, "usb_ok", "USB", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_usb_ok))
+PAGE_KIND(RSL_OK, "rsl_ok", "RSL", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_rsl_ok))
+PAGE_KIND(IO_OK, "io_ok", "IO", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_io_ok))
+PAGE_KIND(I2C_OK, "i2c_ok", "I2C", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_i2c_ok))
+PAGE_KIND(DISPLAY_OK, "display_ok", "Display", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_display_ok))
+PAGE_KIND(IMU_OK, "imu_ok", "IMU", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_imu_ok))
+PAGE_KIND(IO_STATUS, "io_status", "IO", FIELDS_NONE, FIELD_LABEL,
+          kLocalChannelStatus, WIRE(systemcore_diag_provide_io_status))
+PAGE_KIND(USB_STATUS, "usb_status", "USB", FIELDS_NONE, FIELD_LABEL,
+          kLocalChannelStatus, WIRE(hwmon_provide_usb_status))
+PAGE_KIND(I2C_STATUS, "i2c_status", "I2C", FIELDS_NONE, FIELD_LABEL,
+          kLocalChannelStatus, WIRE(hwmon_provide_i2c_status))
+PAGE_KIND(BROWNOUT_OK, "brownout_ok", "Brownout", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_brownout_ok))
+PAGE_KIND(IO_LINK_OK, "io_link_ok", "IO Link", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_io_link_ok))
+PAGE_KIND(CODE_READY, "code_ready", "Code Ready", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_code_ready))
+PAGE_KIND(WATCHDOG_ACTIVE, "watchdog_active", "Watchdog", FIELDS_NONE, FIELD_LABEL,
+          kNT4BooleanBox, WIRE(systemcore_diag_provide_watchdog_active))
+PAGE_KIND(RAIL_3V3, "rail_3v3", "3.3V Rail", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE(systemcore_diag_provide_rail_3v3))
+PAGE_KIND(IO_RATE, "io_rate", "IO Rate", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE(systemcore_diag_provide_io_rate))
+PAGE_KIND(CONSOLE_LINE, "console_line", "Console", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE_WRAPPED(systemcore_diag_provide_console_line))
+PAGE_KIND(CONSOLE_ERROR, "console_error", "Error", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE_WRAPPED(systemcore_diag_provide_console_error))
+PAGE_KIND(CRASH_INFO, "crash_info", "Crash", FIELDS_NONE, FIELD_LABEL,
+          kLocalKeyValue, WIRE_WRAPPED(systemcore_diag_provide_crash_info))
+PAGE_KIND(FAULT_COUNTS, "fault_counts", "Faults", FIELDS_NONE, FIELD_LABEL,
+          kLocalReadout, WIRE(systemcore_diag_provide_fault_counts))
+PAGE_KIND(IMU_ATTITUDE, "imu_attitude", "IMU", FIELDS_NONE, FIELD_LABEL,
+          kLocalReadout, WIRE(systemcore_diag_provide_imu_attitude))
+PAGE_KIND(IMU_MOTION, "imu_motion", "IMU Motion", FIELDS_NONE, FIELD_LABEL,
+          kLocalReadout, WIRE(systemcore_diag_provide_imu_motion))
+PAGE_KIND(NET_WLAN0, "net_wlan0", "WiFi", FIELDS_NONE, FIELD_LABEL,
+          kLocalReadout, WIRE(systemcore_diag_provide_net_wlan0))
+PAGE_KIND(NET_ETH0, "net_eth0", "Ethernet", FIELDS_NONE, FIELD_LABEL,
+          kLocalReadout, WIRE(systemcore_diag_provide_net_eth0))
+PAGE_KIND(CAN_FPS, "can_fps", "CAN fps", FIELDS_NONE, FIELD_LABEL,
+          kLocalReadout, WIRE(systemcore_diag_provide_can_fps))
+PAGE_KIND(ROBOT_INFO, "robot_info", "Robot", FIELDS_NONE, FIELD_LABEL,
+          kLocalReadout, WIRE(systemcore_diag_provide_robot_info))
+PAGE_KIND(MC_BANKS, "mc_banks", "MC Banks", FIELDS_NONE, FIELD_LABEL,
+          kLocalReadout, WIRE(systemcore_diag_provide_mc_banks))

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "order": 0,
+  "landscape": { "grid": [8, 4] },
+  "portrait": { "grid": [4, 8] },
+  "widgets": [
+    {
+      "type": "numeric",
+      "topic": "/Drive/SpeedMps",
+      "label": "Speed",
+      "decimals": 2,
+      "unit": " m/s",
+      "landscape": { "at": [0, 0], "size": [4, 1] },
+      "portrait": { "at": [0, 0], "size": [4, 1] }
+    },
+    {
+      "type": "radial_gauge",
+      "topic": "/Shooter/FlywheelRpm",
+      "label": "RPM",
+      "min": 0,
+      "max": 6000,
+      "decimals": 0,
+      "unit": " rpm",
+      "landscape": { "at": [4, 0], "size": [2, 2] },
+      "portrait": { "at": [0, 1], "size": [4, 3] }
+    },
+    {
+      "type": "boolean",
+      "topic": "/Robot/IsBrownedOut",
+      "label": "Brownout",
+      "invert": true,
+      "landscape": { "at": [6, 0], "size": [2, 1] },
+      "portrait": { "at": [0, 4], "size": [4, 1] }
+    },
+    {
+      "type": "number_bar",
+      "topic": "/Arm/AngleDeg",
+      "label": "Arm",
+      "min": 0,
+      "max": 90,
+      "decimals": 1,
+      "unit": "°",
+      "landscape": { "at": [0, 1], "size": [4, 1] },
+      "portrait": { "at": [0, 5], "size": [4, 1] }
+    }
+  ]
+}

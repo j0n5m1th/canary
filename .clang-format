@@ -1,0 +1,38 @@
+# The one C/C++ style for this repo. Applied by `python scripts/format.py`, checked by the
+# pre-commit hook and by CI. Pinned clang-format version: scripts/requirements-dev.txt.
+#
+# What it is, and why:
+#   * Google-derived: 2-space indent, braces attached (the style most of the code was already in),
+#     100 columns (where the code already wrapped).
+#   * Pointers/references bind to the name (`char *out`, `const Foo &f`), as most existing code writes.
+#   * Includes are NOT reordered: the order in this firmware is sometimes load-bearing (lvgl.h,
+#     board headers, lwIP before TinyUSB) and a formatter cannot know.
+#   * Comments are NOT reflowed: they are written carefully (this repo's comments carry its history
+#     and reasoning) and a mechanical re-wrap only creates noise.
+#   * Line endings are always LF (see .gitattributes).
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++17
+ColumnLimit: 100
+IndentWidth: 2
+AccessModifierOffset: -2
+DerivePointerAlignment: false
+PointerAlignment: Right
+SortIncludes: Never
+ReflowComments: false
+IncludeBlocks: Preserve
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+BinPackArguments: true
+BinPackParameters: true
+InsertNewlineAtEOF: true
+LineEnding: LF
+# Keep a blank line between declarations as written; never collapse or add many.
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+# Designated initializers and aligned table-like initializers are common here
+# (page_registry.cpp widget tables); leave their layout to the author.
+Cpp11BracedListStyle: true

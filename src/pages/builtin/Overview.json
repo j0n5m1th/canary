@@ -1,0 +1,143 @@
+{
+  "key": "Overview",
+  "comment": "\"Overview\" and \"System\": fundamental Systemcore/board health, read from\nits internal, undocumented NT4 hub (port 6810) and a UDP \"LLPhoneHome\"\ndiscovery reply (port 5808) -- neither is a topic on this board's own\n(5810) NT4 connection. Local rows are backed by\nsrc/systemcore_diag/systemcore_diag_client.{h,cpp} rather than wd.topic.\nSee ADR 0016 for why\nsystemcore_diag_client.cpp subscribes one topic at a time, on demand.\n\nBattery Voltage reuses the NT4VoltageView widget with a LocalDoubleProvider\n(systemcore_diag_provide_battery_volts, which reads the hub's \"/sys/battery\"\ndirectly): no topic, no subscription, and nothing mirrored into the topic table.",
+  "landscape": {
+    "grid": [
+      8,
+      4
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "local_text",
+      "label": "Team",
+      "source": "systemcore_diag_provide_team",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "voltage_view",
+      "source": "systemcore_diag_provide_battery_volts",
+      "label": "Battery",
+      "landscape": {
+        "at": [
+          4,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "WiFi",
+      "source": "systemcore_diag_provide_wifi_ip",
+      "landscape": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Eth",
+      "source": "systemcore_diag_provide_eth_ip",
+      "landscape": {
+        "at": [
+          4,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "can_status",
+      "label": "CAN",
+      "source": "systemcore_diag_provide_can_status",
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          8,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          4,
+          4
+        ]
+      }
+    }
+  ]
+}

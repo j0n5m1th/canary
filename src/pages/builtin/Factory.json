@@ -1,0 +1,244 @@
+{
+  "key": "Factory",
+  "comment": "\"Factory\": what a bench or factory check needs on one screen, all read from the\nSystemcore's internal NT4 hub (port 6810), the UDP \"LLPhoneHome\" reply and its hwmon\nHTTP service (port 4802), like \"Overview\" (see its comment): the WiFi IP address with the\nSystemcore's own AP SSID suffix and password (a three-line text card; the AP password is a safety measure that\nthe Systemcore itself shows in plain text on its display and dashboard, read from its diagnostics service's\n/api/wifi), the eth0 IP address, team number, battery voltage, the CAN indicator, the RSL fault box, and a\nstatus card each for IO, USB and I2C (channel_status: (except I2C) an OK / FAULT word from the hub's\n\"/sys/faults/data\" (struct:IOFaults), then a square per channel: the six SmartIO pins\nfrom \"/io/N/dataget\", the USB hub's four ports and the I2C buses from hwmon). The\nSystemcore reports a fault only for the group as a whole, never per channel, so the squares\nshow activity / presence, not faults. RSL has no channels: a lit/unlit box.\nI2C has no fault word: its two squares are the Systemcore's I2C ports; the display and IMU faults are the RT subsystem's own and have no card here.\n\nNine widgets (PAGE_MAX_WIDGETS is 9). Landscape (8x5): Team and Battery (3 wide) beside the AP card (5x2: IP, SSID suffix and password on\nthree lines), Eth | USB, the CAN card (4x2, so it keeps its title and readouts) beside IO and I2C | RSL.\nTeam, Eth and Battery leave room for a 5-digit team, an 11-character IP and a 12.34 V reading. Portrait (4x8): Team | RSL, then one row each for Battery, Eth, the AP card (two\nrows tall), CAN and IO, then USB | I2C sharing the last row.",
+  "landscape": {
+    "grid": [
+      8,
+      5
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "local_text",
+      "label": "Team",
+      "source": "systemcore_diag_provide_team",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          3,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Eth",
+      "source": "systemcore_diag_provide_eth_ip",
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "voltage_view",
+      "label": "Battery",
+      "source": "systemcore_diag_provide_battery_volts",
+      "landscape": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          3,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "AP",
+      "source": "wifi_ap_provide_summary",
+      "wrap": true,
+      "landscape": {
+        "at": [
+          3,
+          0
+        ],
+        "size": [
+          5,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "type": "can_status",
+      "label": "CAN",
+      "source": "systemcore_diag_provide_can_status",
+      "landscape": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          2
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          5
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "channel_status",
+      "label": "USB",
+      "source": "hwmon_provide_usb_status",
+      "landscape": {
+        "at": [
+          4,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          7
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "type": "channel_status",
+      "label": "IO",
+      "source": "systemcore_diag_provide_io_status",
+      "landscape": {
+        "at": [
+          4,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          6
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "channel_status",
+      "label": "I2C",
+      "source": "hwmon_provide_i2c_status",
+      "landscape": {
+        "at": [
+          4,
+          4
+        ],
+        "size": [
+          2,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          2,
+          7
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "type": "boolean",
+      "label": "RSL",
+      "source": "systemcore_diag_provide_rsl_ok",
+      "landscape": {
+        "at": [
+          6,
+          4
+        ],
+        "size": [
+          2,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          2,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    }
+  ]
+}

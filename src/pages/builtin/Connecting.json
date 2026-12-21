@@ -1,0 +1,27 @@
+{
+  "key": "Connecting",
+  "comment": "The \"Connecting\" / \"Reconnecting\" splash -- see widgets/lv_connection_splash.h. One widget\nfilling the page. Not NT4-bound (topic unused), so it costs no subscription slot: it is\nshown exactly when there is no NT4 connection.\nHidden, so not a swipe target (pages/swipe_tiers.h): page_manager shows it itself, at boot\nand after every disconnect.",
+  "hidden": true,
+  "landscape": {
+    "grid": [
+      1,
+      1
+    ]
+  },
+  "portrait": "same",
+  "widgets": [
+    {
+      "type": "connection_splash",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

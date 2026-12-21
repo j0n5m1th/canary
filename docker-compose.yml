@@ -1,0 +1,121 @@
+# Containers for developing Canary without installing the toolchain on the host (see docker/README.md).
+#
+#   docker compose run --rm firmware      # build the development firmware  -> dist/canary.uf2
+#   docker compose run --rm release       # build the release image         -> build-release/, dist/release/
+#   docker compose run --rm test          # every host test (what `python scripts/run-tests.py` runs)
+#   docker compose run --rm format        # scripts/format.py --check
+#   docker compose run --rm shell         # a shell in the same environment
+#   docker compose up site                # the site's dev server on http://localhost:4321
+#   docker compose run --rm wasm          # the page builder's WebAssembly module, needed by the site's tests
+#
+# The working tree is bind-mounted at /workspaces/canary; the build directories are named volumes laid over it, so
+# a host build (different compiler, paths and CMake cache) never mixes with the container's, and builds do
+# not pay for a bind mount's file-system speed. UF2s are staged into dist/, which is the host's directory.
+
+x-dev: &dev
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+    target: dev
+  image: canary-dev:local
+  init: true
+  working_dir: /workspaces/canary
+  environment: &dev-env
+    CMAKE_C_COMPILER_LAUNCHER: ccache
+    CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    CMAKE_ASM_COMPILER_LAUNCHER: ccache
+    CCACHE_DIR: /var/cache/ccache
+    CCACHE_MAXSIZE: 2G
+    CCACHE_COMPRESS: "1"
+    CANARY_VOLUME_DIRS: >-
+      /workspaces/canary/build
+      /workspaces/canary/build-release
+      /workspaces/canary/tests/build
+      /workspaces/canary/tests/build-san
+      /workspaces/canary/tests/build-fuzz
+      /workspaces/canary/tools/lv_preview/build
+      /workspaces/canary/site/node_modules
+      /var/cache/ccache
+  volumes: &dev-volumes
+    - .:/workspaces/canary
+    - build:/workspaces/canary/build
+    - build-release:/workspaces/canary/build-release
+    - tests-build:/workspaces/canary/tests/build
+    - tests-build-san:/workspaces/canary/tests/build-san
+    - tests-build-fuzz:/workspaces/canary/tests/build-fuzz
+    - lv-preview-build:/workspaces/canary/tools/lv_preview/build
+    - site-node-modules:/workspaces/canary/site/node_modules
+    - ccache:/var/cache/ccache
+
+services:
+  firmware:
+    <<: *dev
+    profiles: [tools]
+    # build/ is a volume the host cannot see, so the UF2, the ELF and the map (for a debugger or a size check)
+    # are copied out to dist/ (the host's directory).
+    command: bash -c "python scripts/build.py && mkdir -p dist && cp build/canary.uf2 build/canary.elf build/canary.elf.map dist/"
+
+  release:
+    <<: *dev
+    profiles: [tools]
+    command: python scripts/build.py --release
+
+  test:
+    <<: *dev
+    profiles: [tools]
+    command: python scripts/run-tests.py
+
+  format:
+    <<: *dev
+    profiles: [tools]
+    command: python scripts/format.py --check
+
+  shell:
+    <<: *dev
+    profiles: [tools]
+    command: bash
+
+  site:
+    <<: *dev
+    profiles: [tools]
+    # node_modules is a volume; reinstall whenever package-lock.json differs from the one it was installed from.
+    command: >-
+      bash -c 'cd site && lock=$$(sha256sum package-lock.json)
+      && { [ "$$(cat node_modules/.lock-hash 2>/dev/null)" = "$$lock" ]
+      || { npm ci && echo "$$lock" > node_modules/.lock-hash; }; }
+      && npm run dev -- --host 0.0.0.0'
+    ports:
+      - "127.0.0.1:4321:4321"
+
+  # The page builder's WebAssembly module (scripts/build-pagebuilder-wasm.py) is built with Emscripten, which
+  # is far larger than the rest of the toolchain, so it has its own service instead of being in the dev image.
+  # The version is the one in scripts/build-pagebuilder-wasm.py (tests/scripts/test_docker_files.py checks).
+  wasm:
+    profiles: [tools]
+    image: emscripten/emsdk:4.0.10
+    working_dir: /workspaces/canary
+    # root, because a fresh named volume is root-owned; the result is handed back to the checkout's owner at the
+    # end, whether or not the build succeeded.
+    user: root
+    environment:
+      HOME: /tmp
+      # Root writing into the bind-mounted checkout: no root-owned __pycache__ left in scripts/.
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - .:/workspaces/canary
+      - wasm-build:/workspaces/canary/build/pagebuilder
+    command: >-
+      bash -c 'python3 scripts/build-pagebuilder-wasm.py; rc=$$?;
+      [ ! -d site/public/pagebuilder ] || chown -R "$$(stat -c %u:%g .)" site/public/pagebuilder;
+      exit $$rc'
+
+volumes:
+  build:
+  build-release:
+  tests-build:
+  tests-build-san:
+  tests-build-fuzz:
+  lv-preview-build:
+  site-node-modules:
+  ccache:
+  wasm-build:

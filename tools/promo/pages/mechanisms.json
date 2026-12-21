@@ -1,0 +1,74 @@
+{
+  "key": "Mechanisms",
+  "grid_cols": 8,
+  "grid_rows": 4,
+  "widgets": [
+    {
+      "topic": "/Robot/Turret/Position",
+      "widget_type": "radial_gauge",
+      "label": "Turret",
+      "col": 0,
+      "row": 0,
+      "min_value": -1,
+      "max_value": 1
+    },
+    {
+      "topic": "/Robot/Hood/Angle",
+      "widget_type": "radial_gauge",
+      "label": "Hood",
+      "col": 2,
+      "row": 0,
+      "min_value": 0,
+      "max_value": 60
+    },
+    {
+      "topic": "/Robot/Shooter/FlywheelRpm",
+      "widget_type": "number_bar",
+      "label": "Flywheel",
+      "col": 4,
+      "row": 0,
+      "col_span": 4,
+      "min_value": 0,
+      "max_value": 6000
+    },
+    {
+      "topic": "/Robot/Climber/Height",
+      "widget_type": "number_bar",
+      "label": "Climber",
+      "col": 4,
+      "row": 1,
+      "col_span": 4,
+      "min_value": 0,
+      "max_value": 40
+    },
+    {
+      "topic": "/Robot/Intake/Down",
+      "label": "Down",
+      "col": 0,
+      "row": 2,
+      "col_span": 2
+    },
+    {
+      "topic": "/Robot/Hopper/State",
+      "widget_type": "color_view",
+      "label": "Feed",
+      "col": 2,
+      "row": 2,
+      "col_span": 2
+    },
+    {
+      "topic": "/Robot/Shooter/MotorTemp",
+      "label": "Motor Temp",
+      "col": 4,
+      "row": 2,
+      "col_span": 4
+    },
+    {
+      "topic": "/Robot/Superstructure/State",
+      "label": "State",
+      "col": 0,
+      "row": 3,
+      "col_span": 8
+    }
+  ]
+}

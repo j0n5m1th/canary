@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "order": 0,
+  "landscape": { "grid": [8, 4] },
+  "portrait": { "grid": [4, 8] },
+  "widgets": [
+    {
+      "type": "battery",
+      "landscape": { "at": [0, 0], "size": [8, 1] },
+      "portrait": { "at": [0, 0], "size": [4, 1] }
+    },
+    {
+      "type": "eth0_ip",
+      "landscape": { "at": [0, 1], "size": [4, 1] },
+      "portrait": { "at": [0, 1], "size": [4, 1] }
+    },
+    {
+      "type": "wifi_ip",
+      "landscape": { "at": [4, 1], "size": [4, 1] },
+      "portrait": { "at": [0, 2], "size": [4, 1] }
+    },
+    {
+      "type": "radio_ssid",
+      "label": "Radio",
+      "landscape": { "at": [0, 2], "size": [4, 1] },
+      "portrait": { "at": [0, 3], "size": [4, 1] }
+    },
+    {
+      "type": "code_running",
+      "landscape": { "at": [4, 2], "size": [4, 1] },
+      "portrait": { "at": [0, 4], "size": [4, 1] }
+    },
+    {
+      "type": "ds_connected",
+      "landscape": { "at": [0, 3], "size": [3, 1] },
+      "portrait": { "at": [0, 5], "size": [2, 1] }
+    },
+    {
+      "type": "fms_connected",
+      "landscape": { "at": [3, 3], "size": [3, 1] },
+      "portrait": { "at": [2, 5], "size": [2, 1] }
+    },
+    {
+      "type": "alert_count",
+      "landscape": { "at": [6, 3], "size": [2, 1] },
+      "portrait": { "at": [0, 6], "size": [4, 1] }
+    }
+  ]
+}

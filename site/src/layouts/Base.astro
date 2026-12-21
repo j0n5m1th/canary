@@ -1,0 +1,33 @@
+---
+import "../styles/base.css";
+import { CSP, CSP_SYSTEMCORE } from "../csp.mjs";
+import { SYSTEMCORE } from "../lib/target.ts";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Hides the footer and gives the page the full viewport height (the builder). */
+  app?: boolean;
+}
+const { title, description = "Canary is a touch-screen dashboard for your robot: live match data, custom pages and alerts, fed over NetworkTables 4.", app = false } = Astro.props;
+const full = title === "Canary" ? title : `${title} · Canary`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content={SYSTEMCORE ? CSP_SYSTEMCORE : CSP} />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <script is:inline src="/theme-init.js"></script>
+  </head>
+  <body class:list={[{ app }]}>
+    <Header />
+    <main id="main"><slot /></main>
+    {!app && !SYSTEMCORE && <Footer />}
+  </body>
+</html>

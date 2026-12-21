@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/j0n5m1th/canary/security/advisories/new
+    about: Report it privately here, never in a public issue (see SECURITY.md).
+  - name: Read the docs
+    url: https://canary.jon-smith.dev/docs/
+    about: Flashing, the screen and gestures, custom pages, and troubleshooting.
+  - name: Contributing guide
+    url: https://github.com/j0n5m1th/canary/blob/master/CONTRIBUTING.md
+    about: How to set up, test and open your first pull request.

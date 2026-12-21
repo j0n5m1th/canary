@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "order": 10,
+  "landscape": {"grid": [8, 8]},
+  "portrait": {"grid": [8, 8]},
+  "widgets": [
+    {
+      "type": "button_group",
+      "topic": "/SmartDashboard/Level",
+      "label": "Level",
+      "landscape": {"at": [0, 0], "size": [2, 5]},
+      "portrait": {"at": [0, 0], "size": [2, 2]}
+    }
+  ]
+}

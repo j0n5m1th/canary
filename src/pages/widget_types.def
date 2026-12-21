@@ -1,0 +1,52 @@
+// The list of widget kinds the page manager can build: one line per WidgetType, in enum order
+// (the order is the enumerator's value; append, don't reorder).
+//
+//   WIDGET_TYPE(enumerator, implementing class, owns_long_press)
+//
+// owns_long_press is true for a kind that acts on a touch (a tap, a drag, a selection): a hold on
+// it is the widget's own and never opens the System menu (input/hold_decision.h). pages/page.h
+// turns it into widget_type_owns_long_press().
+//
+// pages/page.h turns the list into `enum class WidgetType`, pages/page_manager.cpp into the table
+// of poll operations and pages/widget_factory.cpp into the table of create/destroy operations. A
+// line with no `create_<enumerator>()` function in widget_factory.cpp is a compile error. Two
+// kinds may name the same class. The class is the widget's concrete type (the page manager polls
+// it, the factory deletes it) or, for kNT4AutoSelectable, the struct that builds it. Kinds whose
+// poll or destroy differ from the usual `->poll()` / `delete` have an explicit WidgetThunks
+// specialization in pages/widget_thunks.h. The full description of each kind (what it binds to,
+// which descriptor fields it reads) is the "Widget kinds" table in
+// docs/internals/widgets.md.
+//
+// No include guard on purpose: the file is included once per expansion of WIDGET_TYPE.
+
+WIDGET_TYPE(kNT4BooleanBox, NT4BooleanBox, false)                   // LED on a boolean topic.
+WIDGET_TYPE(kLocalKeyValue, LVPolledKeyValue, false)                // A locally computed value.
+WIDGET_TYPE(kNT4Pose2d, NT4Pose2d, false)                           // A Pose2d as x/y/rotation.
+WIDGET_TYPE(kNT4ChassisVelocities, NT4ChassisVelocities, false)     // A ChassisVelocities topic.
+WIDGET_TYPE(kNT4SwerveChassis, NT4SwerveChassis, false)             // Top-down swerve diagram.
+WIDGET_TYPE(kNT4DoubleKeyValue, NT4DoubleKeyValue, false)           // A double-valued topic.
+WIDGET_TYPE(kNT4ControlWordBoolBox, NT4ControlWordBoolBox, false)   // LED on a ControlWord field.
+WIDGET_TYPE(kNT4NumericKeyValue, NT4NumericKeyValue, false)         // A double or int topic.
+WIDGET_TYPE(kNT4StringKeyValue, NT4StringKeyValue, false)           // A string-valued topic.
+WIDGET_TYPE(kNT4VoltageView, NT4VoltageView, false)                 // Battery-voltage bar.
+WIDGET_TYPE(kNT4BandwidthView, NT4BandwidthView, false)             // Bandwidth bar, high is bad.
+WIDGET_TYPE(kNT4NumberBar, NT4NumberBar, false)                     // A number as a bar.
+WIDGET_TYPE(kNT4RadialGauge, NT4RadialGauge, false)                 // A number as a 270-degree arc.
+WIDGET_TYPE(kNT4MatchTime, NT4MatchTime, false)                     // Match time as M:SS.
+WIDGET_TYPE(kNT4ColorView, NT4ColorView, false)                     // A string or int as a color.
+WIDGET_TYPE(kNT4Field, NT4Field, false)                             // A pose on a field map.
+WIDGET_TYPE(kNT4CommandButton, NT4CommandButton, true)              // Tap to run/cancel a Command.
+WIDGET_TYPE(kNT4Selectable, NT4Selectable, true)                    // A Selectable with a picker.
+WIDGET_TYPE(kNT4ButtonGroup, NT4Selectable, true)                   // A Selectable as buttons.
+WIDGET_TYPE(kNT4ToggleSwitch, NT4ToggleSwitch, true)                // A writable boolean switch.
+WIDGET_TYPE(kNT4NumberSlider, NT4NumberSlider, true)                // A writable number slider.
+WIDGET_TYPE(kAlertsList, LVAlertsList, false)                       // The active Systemcore alerts.
+WIDGET_TYPE(kSafeAreaCalibration, LVSafeAreaCalibration, false)     // Safe-area tuning brackets.
+WIDGET_TYPE(kCameraStream, NT4CameraStream, false)                  // A live camera, whole page.
+WIDGET_TYPE(kLocalCanStatus, LVCanStatus, false)                    // Per-bus CAN health.
+WIDGET_TYPE(kLocalCanivoreStatus, LVCanivoreStatus, false)          // One CANivore's health.
+WIDGET_TYPE(kNT4AutoSelectable, AutoSelectableWidget, false)        // The robot's auto Selectable.
+WIDGET_TYPE(kConnectionSplash, LVConnectionSplash, false)           // The Connecting screen.
+WIDGET_TYPE(kLocalChannelStatus, LVChannelStatus, false)            // A hardware group's faults.
+WIDGET_TYPE(kLocalReadout, LVReadout, false)                        // Labelled readings.
+WIDGET_TYPE(kAlertCount, LVAlertCount, true)                        // Alert count; opens Alerts.

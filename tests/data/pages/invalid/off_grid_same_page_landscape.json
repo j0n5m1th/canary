@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "order": 10,
+  "landscape": {"grid": [8, 4]},
+  "portrait": "same",
+  "widgets": [
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [6, 0], "size": [3, 1]}
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "widgets": [
+    {
+      "portrait": {"at": [0, 0], "size": [2, 2]},
+      "landscape": {"at": [0, 0], "size": [2, 2]},
+      "unit": " m",
+      "decimals": 2,
+      "label": "Dist",
+      "topic": "/Robot/Shot/Distance",
+      "type": "numeric"
+    }
+  ],
+  "portrait": {"grid": [4, 8]},
+  "landscape": {"grid": [8, 4]},
+  "hidden": false,
+  "order": 10,
+  "version": 1
+}

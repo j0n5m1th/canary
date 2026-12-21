@@ -1,0 +1,218 @@
+{
+  "key": "Radio",
+  "comment": "FRC radio (VH-109) WiFi link stats, read directly by this board's own\nHTTP client (src/radio/radio_client.cpp) polling the radio's\n`http://10.TE.AM.1/status` at ~1 Hz, and only while a Radio widget is on\nscreen -- no bridge process, no robot-code change. The board reaches the radio\nthrough the Systemcore, which forwards + masquerades to the radio's segment.\n\nEvery row except the bandwidth bar is kLocalKeyValue (backed by a\nradio_provide_* function), so none of them costs an NT4 subscription\nslot -- deliberate, because the radio's link state is exactly what's\nworth showing when the robot's own NT4 telemetry is thin or absent. The\nbandwidth bar is NT4BandwidthView with a LocalDoubleProvider\n(radio_provide_bandwidth_mbps): no topic, no subscription, nothing mirrored.\n\nLayout on the standard 8x4 grid (landscape): two cards per row --\nReachable | Status, SSID | Band, Signal | SNR, Trip | Bandwidth -- which\nfills all 32 cells exactly, with the bandwidth bar (a bar reads best given a\nwhole card) closing the last row. The SSID, the one long value here, gets 5\nof its row's 8 columns and Band (a short \"5GHz\") the other 3; a name that\nstill does not fit ends in \"...\" rather than spilling out of its card.\nPortrait (4x8) stacks the same eight cards one per row in the same order,\nagain filling every cell. \"Trip\" is the board's own HTTP round trip to the\nradio -- the latency a driver station actually feels.",
+  "landscape": {
+    "grid": [
+      8,
+      4
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "local_text",
+      "label": "Reachable",
+      "source": "radio_provide_reachable",
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Status",
+      "source": "radio_provide_status",
+      "landscape": {
+        "at": [
+          4,
+          0
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "SSID",
+      "source": "radio_provide_ssid",
+      "landscape": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          5,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Band",
+      "source": "radio_provide_band",
+      "landscape": {
+        "at": [
+          5,
+          1
+        ],
+        "size": [
+          3,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Signal",
+      "source": "radio_provide_signal",
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "SNR",
+      "source": "radio_provide_snr",
+      "landscape": {
+        "at": [
+          4,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          5
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Trip",
+      "source": "radio_provide_trip",
+      "landscape": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          6
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "bandwidth_view",
+      "source": "radio_provide_bandwidth_mbps",
+      "label": "Bandwidth",
+      "landscape": {
+        "at": [
+          4,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          7
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# Python style and lint rules for scripts/, tests/ and tools/. Run through `python scripts/format.py`.
+line-length = 120
+target-version = "py310"
+
+[lint]
+# Real-bug rules only (syntax errors, unused imports/variables, undefined names); style is the
+# formatter's job, and a broad rule set here would only create churn in the helper scripts.
+select = ["E9", "F"]
+
+[format]
+line-ending = "lf"

@@ -1,0 +1,258 @@
+# The promo scenario: what the board does, second by second. Times are milliseconds from the start.
+# Language: tools/promo/README.md ("Scenario language"). The camera moves, captions and callouts that
+# go with it are in tools/promo/storyboard.yaml and refer to the `mark` lines below by name, so moving
+# a beat here moves its zoom and caption with it.
+#
+# Cast (the simulated robot): a CTRE swerve drivetrain publishing /DriveState/* at 50 Hz, a driver
+# station, an auto selectable, and some mechanism telemetry. The Systemcore / radio rows are scripted
+# stand-ins for values a real capture would supply (README: "Hardware captures").
+#
+# Running order: title card (device hidden) -> Pre-Match (verify the robot, pick an auto, tap Alert
+# Count) -> Alerts -> swipe left through Radio, Overview, System, (Pre-Match, wrapping) FMS, Swerve,
+# Field -> swipe up: custom pages -> swipe up: cameras -> outro card.
+# The robot is connected from the first instant, so the Diagnostics page is never on screen, and the
+# storyboard's title card covers the very first frame.
+
+# ---- reading time: `<t> gap <ms>` pushes everything LATER than t back by ms (README, "Macros"). Each scene gets
+# a pause after its swipe so the caption can be read before the camera zooms or the demo starts. Times elsewhere in
+# this file stay as first written; the storyboard follows the marks.
+5000   gap 1500
+10900  gap 1800
+14400  gap 2600
+17100  gap 1200
+22700  gap 1400
+29300  gap 1500
+# The orientation scene (rotate to portrait, hold, rotate back) is 8.8 s + 0.8 s inserted right after System.
+33200  gap 8800
+33202  gap 800
+37500  gap 1400
+47100  gap 1800
+55100  gap 2000
+70800  gap 1400
+
+# ---- 0.0 s  connected before the device appears (the title card covers the first seconds) -----------
+0      mark boot
+0      announce 1 /DriverStation/ControlWord struct:ControlWord
+0      announce 2 /DriveState/Pose struct:Pose2d
+0      announce 3 /DriveState/ModuleStates struct:SwerveModuleVelocity[]
+0      announce 4 /DriveState/Speeds struct:ChassisVelocities
+0      announce 5 /Tunables/Auto%20Selectable/options string[]
+0      announce 6 /Tunables/Intake%20Mode/options string[]
+0      announce 7 /Tunables/Shooter%20Mode/options string[]
+0      announce 8 /Tunables/Pass%20Selectable/options string[]
+0      announce 9 /DriverStation/IsRedAlliance boolean
+100    mark connect
+100    connect
+120    clock_sync 8
+140    control ds
+140    bool /DriverStation/IsRedAlliance false
+# The robot sits on the autonomous routine's starting pose (OutpostBump), so the Field page opens there.
+140    stream 1000 50 drive 4.446 0.459 90 0
+
+# Pre-Match content arrives a beat after the page appears, like a real robot program's tables.
+600    set string /Tunables/Auto%20Selectable/.type Selectable
+600    streams /Tunables/Auto%20Selectable/options Do%20Nothing Leave Score%201%20Left Score%202%20Center Three%20Piece%20Right Outpost%20Bump
+600    set string /Tunables/Auto%20Selectable/default Do%20Nothing
+600    streams /Tunables/Intake%20Mode/options Floor Source
+600    set string /Tunables/Intake%20Mode/default Floor
+600    streams /Tunables/Shooter%20Mode/options Close Mid Far Auto
+600    set string /Tunables/Shooter%20Mode/default Auto
+600    streams /Tunables/Pass%20Selectable/options NEUTRAL ALLIANCE OPPONENT
+600    set string /Tunables/Pass%20Selectable/default NEUTRAL
+900    prov sys.code_running 1
+900    gen prov:sys.battery sine 12.35 0.12 6.5
+900    gen prov:radio.bandwidth sine 1.9 1.0 5.5
+
+# ---- Pre-Match: the driver picks an auto: tap the card, the picker opens, tap the 4th row -----------
+# The robot confirms ~0.35 s later. (Find the row's y with `promo.py peek`.)
+6200   mark selectable_tap
+6200   tap 228 74
+# Outpost Bump is the last option: scroll the picker up to it with a drag, then tap it.
+7800   drag 228 230 228 70 700
+9000   mark picker_row
+9000   tap 228 245
+10800  mark confirmed
+11500  alert 3 Vision/2/Camera%20exposure%20is%20auto on
+11900  alert 2 Battery/1/Low%20battery%20(11.2%20V) on
+12300  alert 1 Drive/0/Swerve%20module%202%20CAN%20timeout on
+12300  mark alerts_on
+
+# Tapping the Alert Count card opens the Alerts page.
+14300  mark alert_tap
+14300  tap 337 238
+
+# ---- swipe left through the standard row: Radio, Overview, System, then Pre-Match (wraps), FMS -------
+17000  mark to_radio
+17000  swipe left
+17000  drift 17000 22600 1000 -49 4 5 prov radio.signal {v:.0f}%20dBm
+17000  drift 17000 22600 1000 41 3 4 prov radio.snr {v:.0f}%20dB
+17000  drift 17000 22600 500 11.5 2.5 3 prov radio.trip {v:.1f}%20ms
+
+22600  mark to_overview
+22600  swipe left
+22600  drift 22600 29200 500 14 3 3 can 0 ok {v:.1f} fd
+22600  drift 22600 29200 500 38 6 4 can 1 ok {v:.1f} fd
+22600  can 2 ok 22
+22600  drift 22600 29200 500 9 1.5 3 can 3 ok {v:.1f}
+22600  drift 22600 29200 500 4 1 3 can 4 ok {v:.1f}
+25600  mark can_fault
+25600  can 2 fault 78 fd
+27100  can 2 ok 24 fd
+
+29200  mark to_system
+29200  swipe left
+29200  drift 29200 34400 700 31 14 6 prov sys.cpu {v:.1f}%
+29200  drift 29200 34400 900 55 6 9 prov sys.temp {v:.1f}°C
+
+# The device is turned to portrait (the IMU re-flows the page upright), held, and turned back.
+# The portrait render replays the same scenario but a touch lands on different widgets there, so make sure it is on System:
+33100  page System
+33200  mark rot_to_portrait
+33201  mark rot_to_landscape
+34000  control ds enabled teleop
+
+34400  mark to_factory
+34400  swipe left
+# Factory: the Systemcore's addresses, battery and IO / USB / I2C health. Time to read it before moving on.
+34401  gap 3600
+34402  mark to_wrap
+34402  swipe left
+35400  mark to_fms
+35400  swipe left
+37400  mark to_swerve
+37400  swipe left
+
+# The swerve page: the robot drives lines and arcs for ~9 s so the modules visibly steer and spin.
+37800  stream 2000 50 drive 2 3 0 1.5
+39800  stream 1500 50 drive - - - 3.0 0
+41300  stream 2620 50 drive - - - 2.4 1.2
+43920  stream 1200 50 drive - - - 3.0 0
+45120  stream 1309 50 drive - - - 2.4 1.2
+46429  stream 400 50 drive - - - 0 0
+
+# ---- the Field page: the robot's pose, starting on the OutpostBump start pose ---------------------
+# The pose is set on the very millisecond of the swipe, so no page ever shows the robot "teleporting".
+# It faces 0.51 deg, the direction the first path segment heads, so the robot does not turn when it starts moving.
+47000  mark to_field
+47000  swipe left
+47000  stream 1500 100 drive 4.446 0.459 0.51 0
+# Half of the OutpostBump routine (BLine paths from the 2026 robot project): 6 s at 2.8 m/s.
+48500  mark auto_start
+48500  autopath 2.8 6 autos/outpost_bump_1.json autos/outpost_bump_2.json autos/outpost_bump_3.json
+
+# ---- Custom pages: the robot publishes whole pages over NT4 ----------------------------------------
+# Published at connect time on a real robot (a /Canary/Pages/<key> topic); a swipe up reaches them.
+# The page lines come after the topics they show are created, so widget kinds are inferred from them.
+3600   set double /Robot/Drive/OdometryHz 250
+3600   gen /Robot/Drive/HeadingDeg sine 90 80 9
+3600   gen /Robot/Battery/Voltage sine 12.1 0.35 7
+3600   gen /Robot/MatchTime ramp 135 1 0
+3600   set bool /Robot/Shooter/AtSpeed 1
+3600   set bool /Robot/Intake/HasPiece 0
+3600   gen /Robot/Drive/SpeedMps sine 2.2 1.9 4.5
+3600   set string /Robot/Auto/Status Outpost%20Bump
+3600   gen /Robot/Turret/Position sine 0 0.8 5
+3600   gen /Robot/Hood/Angle sine 30 18 6.5
+3600   gen /Robot/Shooter/FlywheelRpm sine 4200 1600 4.5
+3600   gen /Robot/Shooter/MotorTemp sine 52 7 11
+3600   gen /Robot/Climber/Height sine 20 18 9
+3600   set bool /Robot/Intake/Down 0
+3600   set string /Robot/Hopper/State %2300c853
+3600   set string /Robot/Superstructure/State Idle
+3800   custompages pages/driver.json pages/mechanisms.json pages/controls.json
+55000  mark to_custom
+55000  swipe up
+57300  set bool /Robot/Intake/HasPiece 1
+59200  mark to_mechanisms
+59200  swipe left
+60300  set bool /Robot/Intake/Down 1
+60300  set string /Robot/Superstructure/State Intaking
+61300  set string /Robot/Hopper/State %23ffb000
+62300  set string /Robot/Superstructure/State Staging
+63100  set string /Robot/Hopper/State %2300c853
+63300  set string /Robot/Superstructure/State Scoring
+64300  mark to_controls
+64300  swipe left
+66300  mark button_tap
+66300  tap 330 118
+68300  mark button_tap2
+68300  tap 120 236
+
+# ---- Cameras: swipe up again; the camera pages are discovered from the robot ----------------------
+70300  camerapage Front 0
+70300  camerapage Intake 1
+70700  mark to_camera
+70700  swipe up
+71500  camera live
+75900  mark to_camera2
+75900  swipe left
+
+# ---- the System menu: restart robot code, reboot the Systemcore -------------------------------------
+# Back on Pre-Match (the robot writes the page: a straight cut). The robot is still ENABLED here (teleop since
+# the orientation scene), so the menu first shows its robot rows dimmed; the board only restarts or reboots with NO
+# Driver Station attached, so they say "Use the Driver Station" and light up in place when it disconnects. Positions: a long press on the Code Running card (nothing there acts on
+# a touch); the rows' centres come from the real menu layout (`menuhold` finds them). What the menu itself does
+# (availability from the real ControlWord decode, Sending / Requested, closing) is the real view plus the real
+# pure logic; the robot's reactions (program restarting, Systemcore going down and coming back) are the lines
+# here, timed after the menu has closed. A real reboot takes far longer than the six seconds shown.
+# Back to the standard row: swipe down from the cameras to the custom pages, down again to the built-in row
+# (the robot then writes Pre-Match, so the menu demo starts there).
+77600   mark from_camera
+77600   swipe down
+79000   mark from_custom
+79000   swipe down
+81300   mark menu_page
+81300   page Pre-Match
+# The robot is disabled again (the Driver Station stays connected) before the menu opens.
+81300   control ds
+83100   mark menu_press
+83100   menuopen 90 172
+85500   mark menu_blocked
+# The rows say "Use the Driver Station" the whole time one is attached. Only when the Driver Station disconnects
+# (an empty ControlWord) do they light up, in place, while the menu is open.
+89300   mark menu_enabled
+89300   control
+# Restart Robot Code: hold the row to the end (1.5 s); the menu says Requested and closes.
+90900   mark menu_hold
+90900   menuhold restart 1700
+# The robot program restarts: Code Running goes dark, then lights again.
+# The Systemcore's NT4 server restarts with the program, so the board loses the link (the Reconnecting splash),
+# then reconnects to a fresh Pre-Match: the chosen auto is not kept.
+93300  mark code_down
+93300  prov sys.code_running 0
+93300  prov conn.mode reconnecting
+93300  disconnect
+98600  mark code_back
+98600  prov conn.mode first
+98600  prov sys.code_running 1
+98600  connect
+98700  clock_sync 8
+# The robot program starts over: nothing is kept, so Pre-Match shows its default again (no auto chosen, no alerts).
+98800  set string /Tunables/Auto%20Selectable/selected/value Do%20Nothing
+98800  alert 3 Vision/2/Camera%20exposure%20is%20auto off
+98800  alert 2 Battery/1/Low%20battery%20(11.2%20V) off
+98800  alert 1 Drive/0/Swerve%20module%202%20CAN%20timeout off
+# Reboot Systemcore: the same, then the whole link drops and comes back by itself.
+102300  mark menu_press2
+102300  menuopen 90 172
+106100  mark menu_hold2
+106100  menuhold reboot 1700
+108500  mark link_down
+108500  prov sys.code_running 0
+108500  prov conn.mode reconnecting
+108500  disconnect
+116800  mark link_up
+116800  prov conn.mode first
+116800  prov sys.code_running 1
+116800  connect
+116900  clock_sync 8
+117000  set string /Tunables/Auto%20Selectable/selected/value Do%20Nothing
+117000  alert 3 Vision/2/Camera%20exposure%20is%20auto off
+117000  alert 2 Battery/1/Low%20battery%20(11.2%20V) off
+117000  alert 1 Drive/0/Swerve%20module%202%20CAN%20timeout off
+
+# ---- outro: the title card returns; the video ends on it ------------------------------------------
+121800  mark flasher
+136400  mark builder
+173400  mark outro
+178400  end

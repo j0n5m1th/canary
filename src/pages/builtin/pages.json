@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "diagnostics",
+    "Pre-Match",
+    "FMS",
+    "Swerve",
+    "Field",
+    "Alerts",
+    "Radio",
+    "Overview",
+    "System",
+    "Factory",
+    "SafeAreaCalib",
+    "Connecting"
+  ]
+}

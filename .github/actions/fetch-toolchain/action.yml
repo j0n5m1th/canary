@@ -1,0 +1,172 @@
+# Fetches the Pico SDK, the Arm GNU toolchain and picotool onto a GitHub-hosted Linux runner (x86-64 or
+# ARM64) and puts them where scripts/build.py finds them. The three downloads (~155 MB) are cached with
+# actions/cache, keyed by the versions in versions.env and the runner's architecture.
+#
+# The versions and the integrity pins come from versions.env at the repo root (plain KEY=value), so no
+# workflow carries a version literal. Run it after actions/checkout and actions/setup-python.
+#
+# Verification: every download is checked against its pin in versions.env (SHA-256 for the two
+# archives, the full commit hash for the SDK checkout) and the job fails on a mismatch. A pin that is
+# still the placeholder PENDING only warns (the tool is fetched unverified); the cache key records which
+# state it was, so unverified bytes are never reused once every pin is real.
+#
+# This is the CI counterpart of scripts/toolchain_fetch.py (setup-dev.py --fetch-toolchain), which does the
+# same verified download for developers into the VS Code extension's layout. Ninja and CMake are not fetched
+# here; the job installs or provides them.
+
+name: Fetch the firmware toolchain
+description: Pico SDK, Arm GNU toolchain and picotool at the versions pinned in versions.env, verified when the pins are real. Linux x86-64 and ARM64.
+
+inputs:
+  pico-sdk-path:
+    description: Where the Pico SDK checkout goes (becomes PICO_SDK_PATH for the build).
+    required: true
+  arm-toolchain-dir:
+    description: Where the Arm GNU toolchain is unpacked (its bin/ is put on PATH).
+    required: true
+  picotool-root:
+    description: Where picotool is unpacked, unstripped (becomes CMAKE_PREFIX_PATH).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned versions from versions.env
+      id: pins
+      shell: bash
+      run: |
+        set -euo pipefail
+        pin() { grep -E "^$1=" "$GITHUB_WORKSPACE/versions.env" | head -n1 | cut -d= -f2- | tr -d '\r[:space:]'; }
+        sdk="$(pin PICO_SDK_VERSION)"; arm="$(pin ARM_TOOLCHAIN_VERSION)"; tool="$(pin PICOTOOL_VERSION)"
+        sdk_commit="$(pin PICO_SDK_COMMIT)"
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)   key=LINUX_X86_64;  arm_suffix=x86_64;  tool_suffix=x86_64-lin ;;
+          Linux-ARM64) key=LINUX_AARCH64; arm_suffix=aarch64; tool_suffix=aarch64-lin ;;
+          *) echo "::error::fetch-toolchain supports Linux x64 and ARM64 runners, not $RUNNER_OS $RUNNER_ARCH."; exit 1 ;;
+        esac
+        arm_sha="$(pin "ARM_TOOLCHAIN_SHA256_$key")"
+        tool_sha="$(pin "PICOTOOL_SHA256_$key")"
+        for v in "$sdk" "$arm" "$tool"; do
+          [ -n "$v" ] || { echo "::error::versions.env is missing PICO_SDK_VERSION, ARM_TOOLCHAIN_VERSION or PICOTOOL_VERSION."; exit 1; }
+        done
+        state=verified
+        [[ "$sdk_commit" =~ ^[0-9a-fA-F]{40}$ ]] || state=unverified
+        [[ "$arm_sha" =~ ^[0-9a-fA-F]{64}$ ]] || state=unverified
+        [[ "$tool_sha" =~ ^[0-9a-fA-F]{64}$ ]] || state=unverified
+        if [ "$state" = unverified ]; then
+          echo "::warning title=Toolchain downloads are UNVERIFIED::versions.env still has PENDING integrity pins (PICO_SDK_COMMIT, ARM_TOOLCHAIN_SHA256_$key, PICOTOOL_SHA256_$key). The Pico SDK, Arm toolchain and picotool are fetched without a hash or commit check. Pin them to turn verification on."
+        fi
+        {
+          echo "sdk=$sdk"
+          echo "arm=$arm"
+          echo "picotool=$tool"
+          echo "sdk_commit=$sdk_commit"
+          echo "arm_sha256=$arm_sha"
+          echo "picotool_sha256=$tool_sha"
+          echo "arm_suffix=$arm_suffix"
+          echo "tool_suffix=$tool_suffix"
+          echo "state=$state"
+          echo "arch=$key"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore the Pico SDK, Arm toolchain and picotool
+      id: tools-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ inputs.pico-sdk-path }}
+          ${{ inputs.arm-toolchain-dir }}
+          ${{ inputs.picotool-root }}
+        key: firmware-tools-${{ steps.pins.outputs.arch }}-${{ steps.pins.outputs.sdk }}-${{ steps.pins.outputs.arm }}-${{ steps.pins.outputs.picotool }}-${{ steps.pins.outputs.state }}
+
+    - name: Fetch the Pico SDK, Arm toolchain and picotool
+      if: steps.tools-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        PICO_SDK_PATH: ${{ inputs.pico-sdk-path }}
+        ARM_TOOLCHAIN_DIR: ${{ inputs.arm-toolchain-dir }}
+        PICOTOOL_ROOT: ${{ inputs.picotool-root }}
+        PICO_SDK_VERSION: ${{ steps.pins.outputs.sdk }}
+        ARM_TOOLCHAIN_VERSION: ${{ steps.pins.outputs.arm }}
+        PICOTOOL_VERSION: ${{ steps.pins.outputs.picotool }}
+        PICO_SDK_COMMIT: ${{ steps.pins.outputs.sdk_commit }}
+        ARM_SHA256: ${{ steps.pins.outputs.arm_sha256 }}
+        PICOTOOL_SHA256: ${{ steps.pins.outputs.picotool_sha256 }}
+        ARM_SUFFIX: ${{ steps.pins.outputs.arm_suffix }}
+        TOOL_SUFFIX: ${{ steps.pins.outputs.tool_suffix }}
+      run: |
+        set -euo pipefail
+
+        # download <url> <file> <pin>: fetch, then check the SHA-256 when the pin is real. A mismatch
+        # deletes the file and fails the step; a PENDING pin only warns (see the header).
+        download() {
+          local url="$1" file="$2" pin="$3"
+          curl -fsSL --retry 5 -o "$file" "$url"
+          if [[ "$pin" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            if ! echo "${pin,,}  $file" | sha256sum -c -; then
+              rm -f "$file"
+              echo "::error::SHA-256 mismatch for $url; download discarded."
+              exit 1
+            fi
+          else
+            echo "::warning title=Unverified download::$url was fetched without a SHA-256 check (the pin in versions.env is PENDING)."
+          fi
+        }
+
+        scratch="$(mktemp -d)"
+        trap 'rm -rf "$scratch"' EXIT
+
+        git clone --depth 1 --branch "$PICO_SDK_VERSION" https://github.com/raspberrypi/pico-sdk.git "$PICO_SDK_PATH"
+        if [[ "$PICO_SDK_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
+          head="$(git -C "$PICO_SDK_PATH" rev-parse HEAD)"
+          if [ "${head,,}" != "${PICO_SDK_COMMIT,,}" ]; then
+            rm -rf "$PICO_SDK_PATH"
+            echo "::error::Pico SDK $PICO_SDK_VERSION is at $head, versions.env pins $PICO_SDK_COMMIT; checkout discarded."
+            exit 1
+          fi
+        else
+          echo "::warning title=Unverified download::The Pico SDK checkout was not compared with a commit hash (PICO_SDK_COMMIT in versions.env is PENDING)."
+        fi
+        git -C "$PICO_SDK_PATH" submodule update --init --depth 1 lib/tinyusb lib/lwip
+
+        mkdir -p "$ARM_TOOLCHAIN_DIR"
+        arm_archive="$scratch/arm-gnu-toolchain.tar.xz"
+        download "https://developer.arm.com/-/media/Files/downloads/gnu/${ARM_TOOLCHAIN_VERSION}/binrel/arm-gnu-toolchain-${ARM_TOOLCHAIN_VERSION}-${ARM_SUFFIX}-arm-none-eabi.tar.xz" \
+          "$arm_archive" "$ARM_SHA256"
+        tar -xJ -C "$ARM_TOOLCHAIN_DIR" --strip-components=1 -f "$arm_archive"
+
+        # picotool's CMake package computes its prefix from where the config sits, so it is
+        # extracted unstripped: <root>/picotool/{picotool,picotoolConfig.cmake,...}.
+        mkdir -p "$PICOTOOL_ROOT"
+        picotool_archive="$scratch/picotool.tar.gz"
+        download "https://github.com/raspberrypi/pico-sdk-tools/releases/download/v${PICOTOOL_VERSION}-0/picotool-${PICOTOOL_VERSION}-${TOOL_SUFFIX}.tar.gz" \
+          "$picotool_archive" "$PICOTOOL_SHA256"
+        tar -xz -C "$PICOTOOL_ROOT" -f "$picotool_archive"
+
+    # Saved right after the fetch, so a later failing step does not throw the downloads away. Only the
+    # default branch saves: pull requests restore from it (a PR's own save would be unreadable to other
+    # branches and would crowd the 10 GB repository cache).
+    - name: Save the tool cache
+      if: steps.tools-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ inputs.pico-sdk-path }}
+          ${{ inputs.arm-toolchain-dir }}
+          ${{ inputs.picotool-root }}
+        key: firmware-tools-${{ steps.pins.outputs.arch }}-${{ steps.pins.outputs.sdk }}-${{ steps.pins.outputs.arm }}-${{ steps.pins.outputs.picotool }}-${{ steps.pins.outputs.state }}
+
+    - name: Put the toolchain and picotool where the build finds them
+      shell: bash
+      env:
+        PICO_SDK_PATH: ${{ inputs.pico-sdk-path }}
+        ARM_TOOLCHAIN_DIR: ${{ inputs.arm-toolchain-dir }}
+        PICOTOOL_ROOT: ${{ inputs.picotool-root }}
+      run: |
+        {
+          echo "PICO_SDK_PATH=$PICO_SDK_PATH"
+          echo "ARM_TOOLCHAIN_DIR=$ARM_TOOLCHAIN_DIR"
+          echo "PICOTOOL_ROOT=$PICOTOOL_ROOT"
+          echo "CMAKE_PREFIX_PATH=$PICOTOOL_ROOT"
+        } >> "$GITHUB_ENV"
+        echo "$ARM_TOOLCHAIN_DIR/bin" >> "$GITHUB_PATH"

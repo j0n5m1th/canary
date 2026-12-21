@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest something the board, the flasher or the page builder should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        To show your own robot values you may not need a new feature: a
+        [custom page](https://canary.jon-smith.dev/docs/custom-pages/) shows any NetworkTables value your robot
+        publishes. Planned work is in [ROADMAP.md](https://github.com/j0n5m1th/canary/blob/master/ROADMAP.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: Describe it from the driver's or programmer's point of view.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why do you need it?
+      description: What it lets you do that you cannot do now, and what you do today instead.
+    validations:
+      required: true

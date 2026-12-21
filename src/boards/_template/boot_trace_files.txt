@@ -1,0 +1,7 @@
+# Which source file each boot-trace file number (BOOT_TRACE_FILE_ID, src/boot_trace.h) is, for
+# scripts/boot-trace-decode.py. 3, 4 and 5 are the same for every board.
+1=src/boards/_template/board_template.cpp
+2=src/drivers/TODO/display_driver.cpp
+3=src/main.cpp
+4=src/boot_sequence.cpp
+5=src/app_loop_ui.cpp

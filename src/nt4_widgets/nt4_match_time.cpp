@@ -1,0 +1,31 @@
+#include "nt4_widgets/nt4_bound_topic.h"
+#include "uptime_ms.h"
+#include "nt4_match_time.h"
+
+#include <cstring>
+
+#include "pico/time.h"
+
+#include "nt4/networktables_ws.h"
+
+NT4MatchTime::NT4MatchTime(lv_obj_t *parent, const char *key, const char *topic, Options opts)
+    : value_(parent, key), gate_(opts.poll_rate_limit_ms) {
+  gate_.set(topic);
+}
+
+void NT4MatchTime::poll() {
+  if (!gate_.ready()) {
+    return;
+  }
+
+  double value = 0.0;
+  if (!gate_.topic().get_double(&value)) {
+    return;
+  }
+
+  value_.set_seconds_remaining(value);
+}
+
+lv_obj_t *NT4MatchTime::object() const {
+  return value_.object();
+}

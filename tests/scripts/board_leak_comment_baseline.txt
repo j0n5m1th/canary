@@ -1,0 +1,34 @@
+# Matches of a board or chip name in COMMENTS, per file (tests/scripts/test_board_leaks.py).
+# A count may only go down. Say 'the panel' or 'the OLED' in new comments.
+# Regenerate after lowering one: python tests/scripts/test_board_leaks.py --write-baseline
+2 ld/default_text_excludes.incl.in
+7 src/board/board.h
+2 src/board/board_display_power.h
+3 src/boot_trace.h
+1 src/debug_log_udp.cpp
+2 src/display_power/display_power_config.h
+1 src/display_power/display_power_policy.h
+1 src/log_store/log_sink.h
+1 src/nt4/nt4_topics.h
+1 src/nt4_widgets/nt4_camera_stream.cpp
+1 src/nt4_widgets/nt4_field.cpp
+1 src/nt4_widgets/nt4_selectable.h
+3 src/nt4_widgets/nt4_swerve_chassis.cpp
+1 src/radio/radio_client.cpp
+1 src/systemcore_diag/systemcore_diag_client.cpp
+1 src/systemcore_diag/systemcore_diag_protocol_internal.h
+2 src/widgets/lv_button_group.h
+1 src/widgets/lv_click_guard.h
+1 src/widgets/lv_field.cpp
+2 src/widgets/lv_field_format.h
+1 src/widgets/lv_polled_key_value.cpp
+1 src/widgets/lv_polled_key_value.h
+1 src/widgets/lv_pool_allocated.h
+1 src/widgets/lv_safe_area_calibration.h
+2 src/widgets/lv_selectable.h
+2 src/widgets/lv_theme_canary.h
+1 src/widgets/page_safe_area.h
+2 src/widgets/touch_click_guard.h
+24 tools/lv_preview/main.cpp
+1 tools/pagebuilder/pagebuilder.cpp
+1 tools/promo/compose.py

@@ -1,0 +1,3 @@
+# Old addresses. (Cloudflare static assets: exact paths, status defaults to 302; 301 is explicit.)
+/update-firmware /flash/ 301
+/update-firmware/ /flash/ 301

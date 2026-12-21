@@ -1,0 +1,78 @@
+# The scripted drive replayed by tests/drive/test_scripted_drive.cpp. Format and verbs:
+# see the header comment of tests/drive/nt4_server_sim.h. Times are ms since the start;
+# `checkpoint` lines are where the test stops and asserts what the dashboard shows
+# (names are used by the test: keep them in step). Every position below is meters, headings
+# degrees, speeds m/s. The robot is a CTRE swerve drivetrain publishing the standard
+# /DriveState table at 50 Hz, a driver station that is attached the whole time, and a
+# CameraServer stream, like a real match-practice session.
+
+# --- the robot code comes up and the board's NT4 session opens ---------------------------
+0     connect
+0     announce 1 /DriverStation/ControlWord struct:ControlWord
+0     announce 2 /DriverStation/IsRedAlliance boolean
+0     announce 3 /DriveState/Pose struct:Pose2d
+0     announce 4 /DriveState/ModuleStates struct:SwerveModuleVelocity[]
+0     announce 5 /DriveState/Speeds struct:ChassisVelocities
+0     announce 6 /CameraPublisher/Limelight/streams string[]
+0     clock_sync 8
+20    control ds
+20    bool /DriverStation/IsRedAlliance true
+20    streams /CameraPublisher/Limelight/streams mjpg:http://10.0.0.2:5800/stream.mjpg whep:ignored
+20    stream 1480 50 drive 2 3 0 0
+
+# --- disabled, sitting on the start pose (the FMS page is up: the default page) -------------
+600   checkpoint disabled_idle
+
+# --- the driver enables teleop ---------------------------------------------------------------
+1000  control ds enabled teleop
+1300  checkpoint enabled_teleop
+
+# --- the Swerve page, robot still at rest ---------------------------------------------------
+1500  page Swerve
+1500  stream 500 50 drive 2 3 0 0
+1900  checkpoint swerve_at_rest
+
+# --- a straight line along +x at 2 m/s: 2 s, 100 ticks (2,3) -> (6,3) --------------------------
+2000  stream 2000 50 drive 2 3 0 2.0
+2800  checkpoint mid_line
+
+# --- stopped at (6,3); the link hiccups: damaged and unrecognized frames --------------------
+4000  stream 500 50 drive - - - 0
+4050  inject garbage
+4060  inject truncated_pose
+4070  inject unknown_then_pose 6 3 0
+4080  inject unsupported_then_pose 6 3 0
+4400  checkpoint after_line
+
+# --- a quarter-circle arc to the left: 2 s at 2 m/s, 0.785 rad/s (R = 2.55 m), (6,3,0) -> (8.55,5.55,90 deg)
+4500  stream 2000 50 drive - - - 2.0 0.7853981633974483
+# the server starts batching each tick in a different order
+5000  frame_order modules speeds pose
+5600  checkpoint mid_arc
+
+# --- stopped at the end of the arc ------------------------------------------------------------
+6500  stream 500 50 drive - - - 0
+6900  checkpoint arc_end
+
+# --- robot code restarts its pose publisher: unannounce, a late frame, re-announce ------------
+7000  unannounce 3 /DriveState/Pose
+7000  stream 300 50 drive - - - 0
+7010  inject stale_id_pose 3 9 9 0
+7150  checkpoint pose_evicted
+7300  announce 9 /DriveState/Pose struct:Pose2d
+7300  stream 400 50 drive 1 1 -90 0
+7650  checkpoint pose_reannounced
+
+# --- the Field page ---------------------------------------------------------------------------
+7700  page Field
+7700  stream 500 50 drive - - - 0
+8000  checkpoint field_page
+
+# --- back to FMS; e-stop; alliance flips; the robot is disabled again -----------------------------
+8200  page FMS
+8200  stream 1000 50 drive - - - 0
+8300  control ds estop
+8600  checkpoint estopped
+8700  bool /DriverStation/IsRedAlliance false
+9000  control ds
+9400  checkpoint disabled_again

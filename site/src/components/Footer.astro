@@ -1,0 +1,28 @@
+---
+import versionFile from "../../../VERSION?raw";
+import { REPO_URL } from "../lib/target.ts";
+const version = versionFile.trim();
+---
+<footer class="site-footer">
+  <div class="wrap row">
+    <p class="who"><strong>Canary</strong> · firmware {version}<br />A touch-screen dashboard for FRC robots.</p>
+    <nav aria-label="Footer">
+      <a href="/flash/">Flash firmware</a>
+      <a href="/builder/">Page builder</a>
+      <a href="/docs/">Documentation</a>
+      <a href="/docs/release-notes/">Release notes</a>
+      <a href={REPO_URL}>Source code</a>
+      <a href={`${REPO_URL}/issues/new/choose`}>Report a problem</a>
+      <a href="/THIRD_PARTY_NOTICES.txt">Licenses</a>
+    </nav>
+  </div>
+</footer>
+<style>
+  .site-footer { margin-top: 4rem; padding-block: 2rem; border-top: 1px solid var(--divider); font-size: 0.9rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 1.5rem; justify-content: space-between; }
+  .who { margin: 0; }
+  nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+  nav a { color: var(--text-secondary); }
+  nav a:hover { color: var(--text-primary); }
+  @media (max-width: 56rem) { nav a { display: inline-flex; align-items: center; min-height: 2.75rem; } }
+</style>

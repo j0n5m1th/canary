@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "order": 10,
+  "landscape": {"grid": [8, 4]},
+  "portrait": "same",
+  "widgets": [
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [0, 0], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [1, 0], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [2, 0], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [3, 0], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [4, 0], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [5, 0], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [6, 0], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [7, 0], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [0, 1], "size": [1, 1]}
+    },
+    {
+      "type": "string",
+      "topic": "/Robot/Status",
+      "label": "Status",
+      "landscape": {"at": [1, 1], "size": [1, 1]}
+    }
+  ]
+}

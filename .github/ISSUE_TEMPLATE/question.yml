@@ -1,0 +1,29 @@
+name: Question
+description: Ask how to do something with Canary.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        The docs may already answer it: [getting started](https://canary.jon-smith.dev/docs/getting-started/),
+        [custom pages](https://canary.jon-smith.dev/docs/custom-pages/) and
+        [troubleshooting](https://canary.jon-smith.dev/docs/troubleshooting/).
+        If something is broken, use the Bug report form instead.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: The result you want, for example "show my arm angle on a custom page".
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: The docs you read, the code or page JSON you wrote, and what happened. Paste code in a code block.
+  - type: input
+    id: setup
+    attributes:
+      label: Firmware version and setup
+      description: The last line of the System menu, and what the board is plugged into (Systemcore or simulator).
+      placeholder: v0.7.3 (a1b2c3d), Systemcore

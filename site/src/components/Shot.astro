@@ -1,0 +1,15 @@
+---
+import { Image } from "astro:assets";
+import { shot } from "../lib/shots";
+interface Props { name: string; alt: string; caption?: string; width?: number }
+const { name, alt, caption, width = 456 } = Astro.props;
+---
+<figure class="shot">
+  <Image src={shot(name)} alt={alt} width={width} format="webp" loading="lazy" />
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+<style>
+  .shot { margin: 0; }
+  .shot :global(img) { display: block; width: 100%; height: auto; border-radius: 1.1rem; border: 6px solid #05060a; background: #000; box-shadow: var(--shadow-float), 0 0 0 1px var(--glass-border); }
+  figcaption { margin-top: 0.6rem; font-size: 0.85rem; text-align: center; color: var(--text-secondary); }
+</style>

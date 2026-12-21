@@ -1,0 +1,208 @@
+{
+  "key": "diagnostics",
+  "comment": "Local (non-NT4) device/link state -- see diagnostics/diagnostics.h. Costs no NT4\nsubscription slots (the topic is unused for kLocalKeyValue), which matters here: this is\nthe page that is useful precisely when NT4 might not be connected at all.\n\nWhat a person opening it wants first is which firmware this is, so \"Firmware\"\n(version, build kind, git revision) leads, then \"Uptime\" (a board that keeps\nrebooting shows it here). The LVGL pool's high-water mark is on the once-a-second\n`loop:` debug line as `lvmax`, not on this page.\nA hidden page the System menu opens (PAGE_MANAGER_DIAGNOSTICS_PAGE_KEY in page_manager.h);\nthe X in its corner, or a swipe right, closes it.\nThe top right corner is kept clear for that X (widgets/lv_exit_button.h, 56 x 44 px, placed by\npages/diagnostics_exit.cpp): in landscape the last of 6 columns beside the Firmware and Uptime rows, in\nportrait the last of 4 columns beside the Firmware row.",
+  "hidden": true,
+  "landscape": {
+    "grid": [
+      6,
+      7
+    ]
+  },
+  "portrait": {
+    "grid": [
+      4,
+      8
+    ]
+  },
+  "widgets": [
+    {
+      "type": "local_text",
+      "label": "Firmware",
+      "source": "diagnostics_provide_firmware_version",
+      "wrap": true,
+      "compact": true,
+      "landscape": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          5,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Uptime",
+      "source": "diagnostics_provide_uptime",
+      "wrap": true,
+      "compact": true,
+      "landscape": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          5,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          1
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "RP USB IP",
+      "source": "diagnostics_provide_usb_ip",
+      "wrap": true,
+      "compact": true,
+      "landscape": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          6,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          2
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "NT4 Status",
+      "source": "diagnostics_provide_nt4_status",
+      "wrap": true,
+      "compact": true,
+      "landscape": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          6,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          3
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "NT4 Diagnostics",
+      "source": "diagnostics_provide_nt4_diagnostics",
+      "wrap": true,
+      "compact": true,
+      "landscape": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          6,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          4
+        ],
+        "size": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Network",
+      "source": "diagnostics_provide_network_diag",
+      "wrap": true,
+      "compact": true,
+      "landscape": {
+        "at": [
+          0,
+          5
+        ],
+        "size": [
+          6,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          6
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "type": "local_text",
+      "label": "Alerts Status",
+      "source": "diagnostics_provide_alerts_status",
+      "wrap": true,
+      "compact": true,
+      "landscape": {
+        "at": [
+          0,
+          6
+        ],
+        "size": [
+          6,
+          1
+        ]
+      },
+      "portrait": {
+        "at": [
+          0,
+          7
+        ],
+        "size": [
+          4,
+          1
+        ]
+      }
+    }
+  ]
+}

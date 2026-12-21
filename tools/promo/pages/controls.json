@@ -1,0 +1,31 @@
+{
+  "key": "Controls",
+  "grid_cols": 8,
+  "grid_rows": 4,
+  "widgets": [
+    {
+      "topic": "/Tunables/Intake Mode",
+      "widget_type": "button_group",
+      "col": 0,
+      "row": 0,
+      "col_span": 8,
+      "row_span": 1
+    },
+    {
+      "topic": "/Tunables/Pass Selectable",
+      "widget_type": "button_group",
+      "col": 0,
+      "row": 1,
+      "col_span": 8,
+      "row_span": 1
+    },
+    {
+      "topic": "/Tunables/Shooter Mode",
+      "widget_type": "button_group",
+      "col": 0,
+      "row": 2,
+      "col_span": 8,
+      "row_span": 2
+    }
+  ]
+}

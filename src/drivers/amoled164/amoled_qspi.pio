@@ -1,0 +1,70 @@
+;
+; QSPI-over-PIO bit-banging for the CO5300 AMOLED driver IC (Waveshare
+; RP2350-Touch-AMOLED-1.64). Ported unchanged from Waveshare's own
+; reference SDK -- reference/RP2350-Touch-AMOLED-1.64-LVGL/lib/QSPI_PIO/qspi.pio
+; (Waveshare demo code, MIT-licensed: see THIRD_PARTY_NOTICES.md)
+; -- this is a working, reverse-engineered wire protocol; the instruction
+; sequence and C-SDK init parameters below are deliberately kept identical
+; to the vendor original rather than "cleaned up", since there is no
+; datasheet-derived alternative to check it against -- with ONE exception,
+; the autopull threshold (16, not 8; see the init function below). The
+; wire waveform for both commands and pixels is unchanged by it, which
+; tests/drivers/amoled164/test_co5300_pixel_ops.cpp checks against a model of this
+; program.
+;
+; A single state machine runs qspi_4wire_data continuously. Both the
+; 1-wire-style command/address/data writes (a byte at a time, via
+; pio_sm_put_blocking -- see WaveshareRP2350AMOLED164::send_byte_1wire())
+; and the true 4-wire-parallel pixel bursts (via DMA straight into the TX
+; FIFO -- see WaveshareRP2350AMOLED164::start_pixel_transfer()) go through
+; this same program; only the pio_sm_put_blocking()-per-byte and DMA request
+; patterns differ, not the state machine itself.
+.pio_version 0
+
+.program qspi_4wire_data
+.side_set 1 opt
+.wrap_target
+    out pins, 4        side 0
+    nop                side 1
+.wrap
+
+% c-sdk {
+
+#include "hardware/clocks.h"
+#include "hardware/gpio.h"
+
+static inline void qspi_4wire_data_program_init(PIO pio, uint sm, uint offset, uint pin_sclk, uint out_base, uint out_pin_num) {
+    pio_sm_config c = qspi_4wire_data_program_get_default_config(offset);
+
+    // SCLK via side-set.
+    pio_gpio_init(pio, pin_sclk);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin_sclk, 1, true);
+    sm_config_set_sideset_pins(&c, pin_sclk);
+
+    // DIO0-3 via OUT. The one deliberate departure from the vendor
+    // original: autopull at 16 bits, not 8, so pixel bursts can be 16-bit
+    // DMA that goes out big-endian with no CPU byte-swap pass -- see
+    // co5300::kAutopullBits (co5300_pixel_ops.h), which must match this, and
+    // co5300::pack_command_byte() for how command bytes keep the exact same
+    // waveform at 16.
+    sm_config_set_out_pins(&c, out_base, out_pin_num);
+    sm_config_set_out_shift(&c, false, true, 16);
+    for (uint32_t pin_offset = 0; pin_offset < out_pin_num; pin_offset++) {
+        pio_gpio_init(pio, out_base + pin_offset);
+    }
+    pio_sm_set_consecutive_pindirs(pio, sm, out_base, out_pin_num, true);
+
+    // The vendor original runs at divider 1.0 on a 150 MHz clk_sys: a
+    // 75 MHz SCLK (two instructions per bit). Keep SCLK at or under that
+    // when clk_sys is overclocked (CANARY_SYS_CLK_KHZ), with an integer
+    // divider so the clock has no fractional-divider jitter.
+    const uint32_t sys_hz = clock_get_hz(clk_sys);
+    const uint32_t divider = (sys_hz + 150000000u - 1u) / 150000000u;
+    sm_config_set_clkdiv_int_frac8(&c, divider, 0);
+
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_clear_fifos(pio, sm);
+    pio_sm_set_enabled(pio, sm, true);
+}
+
+%}

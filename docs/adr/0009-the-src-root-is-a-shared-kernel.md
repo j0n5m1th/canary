@@ -1,0 +1,5 @@
+# The `src/` root is a shared kernel, not a package
+
+The headers at the root of `src/` (the status types `can_status.h`, `canivore_status.h`, `channel_status.h` and `readout.h`, `page_keys.h`, and the small utilities) include only the standard library and each other, so any module may reach them while they reach nothing. They stay at the root on purpose instead of moving into an owning module: `systemcore_diag` produces the values and `widgets` draws them, so putting a type in either would make one of those siblings depend on the other. Only `main.cpp`, `boot_sequence.cpp` and `app_loop_ui.cpp` (the composition files) include module headers from the root, plus one documented exception, `debug_log_udp.cpp`, which reaches only `network/usb_netif.h`.
+
+The cost is a flat root that looks untidy next to the module directories. `pages/page.h` is what hands the values across, and `pages` itself never includes `camera/` or `input/`; those modules drive pages from the consumer side. Before moving a root header into a module, check that no producer and renderer would then have to include each other.

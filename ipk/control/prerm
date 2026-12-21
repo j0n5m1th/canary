@@ -1,0 +1,8 @@
+#!/bin/sh
+PACKAGE_NAME="canary"
+
+if systemctl is-active --quiet "$PACKAGE_NAME.service"; then
+  systemctl stop "$PACKAGE_NAME.service"
+fi
+systemctl disable "$PACKAGE_NAME.service" 2>/dev/null || true
+exit 0

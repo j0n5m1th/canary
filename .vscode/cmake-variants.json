@@ -1,0 +1,13 @@
+{
+  "buildType": {
+    "default": "release",
+    "description": "Release only: CMAKE_BUILD_TYPE=Debug turns SDK/TinyUSB assert()s into hard-faulting traps (see CMakeLists.txt). Pass -DCANARY_ALLOW_DEBUG=ON yourself if you want Debug.",
+    "choices": {
+      "release": {
+        "short": "Release",
+        "long": "Release build (matches the dev preset)",
+        "buildType": "Release"
+      }
+    }
+  }
+}

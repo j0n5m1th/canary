@@ -1,0 +1,90 @@
+/* Overrides the Pico SDK's pico_standard_link/script_include/
+   default_text_excludes.incl (see pico_add_linker_script_override_path() in
+   CMakeLists.txt). Every object named here is left out of flash .text, so
+   the SDK's .data section picks its code up instead: it's copied to SRAM at
+   boot and runs from there.
+
+   Patterns end in .o* so they match both .obj (a Windows host's object files) and .o (Linux,
+   hosted CI). With .obj alone a Linux build matched nothing, ran every object from flash and
+   reported ~128 KB of SRAM headroom instead of the real ~4.7 KB.
+
+   Why: the hot code (LVGL rendering, the NT4 client, TinyUSB, the main loop)
+   is far bigger than the RP2350's 16 KB XIP flash cache. Run from flash, the
+   firmware took ~600-790k cache misses/s, and where the linker happened to
+   put functions decided which evicted each other: dead code that never ran
+   moved the 250 Hz swerve bench's main loop between 5.5k and 8.8k iters/s.
+   With these objects in RAM it runs at ~19.5k with ~100k misses/s, and
+   0-3 KB of dead padding moves it by under 2%.
+
+   The list came from the PC-sampling profiler (CANARY_PC_SAMPLE in
+   src/diagnostics/pc_sample.cpp, scripts/dev/pc-profile.py) under the swerve bench: the objects
+   with the most samples per KB of code. Cost: ~113 KB of SRAM (.data). Check
+   free RAM (heap start vs. 0x20080000) before adding more, and re-profile
+   when the hot path changes rather than guessing.
+
+   Patterns match object file paths, with "lib.a:member" for an archive
+   member (LVGL, libc). Keep a directory in the project and SDK patterns
+   where a bare name would match other files too (main.cpp.o anchored by its
+   directory, since a bare *main.cpp.o* could match another main.cpp; timer.c.o* vs
+   lv_timer.c.o*). A pattern that matches nothing
+   (e.g. an AMOLED-only object in the LCD147 build) is harmless. */
+*(EXCLUDE_FILE(
+    /* The SDK's own defaults: float/libc helpers, memcpy/memset etc. */
+    *libgcc.a: *libc.a: *lib*_a-mem*.o *libm.a:
+    *libc_a-strcmp.o *libc_a-strlen-stub.o
+
+    /* LVGL software rendering: rotate/blend/fill/mask inner loops. */
+    *liblvgl.a:lv_draw_sw_utils.c.o*
+    *liblvgl.a:lv_draw_sw_blend_to_rgb565.c.o*
+    *liblvgl.a:lv_draw_sw_blend.c.o*
+    *liblvgl.a:lv_draw_sw_mask.c.o*
+    *liblvgl.a:lv_draw_sw_fill.c.o*
+    *liblvgl.a:lv_draw_sw_border.c.o*
+    *liblvgl.a:lv_draw_sw.c.o*
+    *liblvgl.a:lv_draw.c.o*
+    *liblvgl.a:lv_draw_rect.c.o*
+    *liblvgl.a:lv_draw_buf.c.o*
+    *liblvgl.a:lv_color.c.o*
+    *liblvgl.a:lv_area.c.o*
+
+    /* LVGL core: styles, events, refresh, timers, allocator. */
+    *liblvgl.a:lv_obj_style.c.o*
+    *liblvgl.a:lv_style.c.o*
+    *liblvgl.a:lv_obj_draw.c.o*
+    *liblvgl.a:lv_obj_event.c.o*
+    *liblvgl.a:lv_event.c.o*
+    *liblvgl.a:lv_refr.c.o*
+    *liblvgl.a:lv_timer.c.o*
+    *liblvgl.a:lv_tick.c.o*
+    *liblvgl.a:lv_ll.c.o*
+    *liblvgl.a:lv_tlsf.c.o*
+    *liblvgl.a:lv_mem.c.o*
+    *liblvgl.a:lv_mem_core_builtin.c.o*
+    *liblvgl.a:lv_string_builtin.c.o*
+
+    /* Project: the main loop, NT4 client, page polling, hot widgets. */
+    */main.cpp.o*
+    *app_loop_ui.cpp.o*
+    *usb_netif.cpp.o*
+    *boot_trace.c.o*
+    *networktables_ws.c.o*
+    *ws_session.c.o*
+    /* Polled every main-loop pass: the hub client (its demand and phone-home polls) and the HTTP
+       poller every Systemcore status client shares, with the GET under it. In flash they pushed
+       the loop's footprint past the XIP cache: 29.4k -> 24.8k iters/s on the board (memory.md). */
+    *systemcore_diag_client.cpp.o*
+    *http_poller.cpp.o*
+    *http_get.cpp.o*
+    *nt4_topics.c.o*
+    *page_manager.cpp.o*
+    *nt4_swerve_chassis.cpp.o*
+    *nt4_double_key_value.cpp.o*
+@CANARY_BOARD_TEXT_EXCLUDES_CONTENT@
+
+    /* Pico SDK / TinyUSB, called every main-loop iteration. */
+    *tinyusb/src/device/usbd.c.o*
+    *hardware_timer/timer.c.o*
+    *pico_time/timeout_helper.c.o*
+    *hardware_i2c/i2c.c.o*
+    *hardware_watchdog/watchdog.c.o*
+) .text*)

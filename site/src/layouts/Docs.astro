@@ -1,0 +1,111 @@
+---
+import Base from "./Base.astro";
+import { docLinks, SECTIONS } from "../lib/docs";
+
+interface Props { title: string; description?: string; headings?: { depth: number; slug: string; text: string }[] }
+const { title, description, headings = [] } = Astro.props;
+const links = await docLinks();
+const here = Astro.url.pathname;
+const index = links.findIndex((l) => l.href === here);
+const prev = index > 0 ? links[index - 1] : undefined;
+const next = index >= 0 && index < links.length - 1 ? links[index + 1] : undefined;
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const releaseHref = "/docs/release-notes/";
+const grouped = links.filter((l) => l.href !== releaseHref);
+const release = links.find((l) => l.href === releaseHref);
+---
+<Base title={title} description={description}>
+  <div class="docs wrap">
+    <aside class="side" aria-label="Documentation">
+      <div id="search"></div>
+      <details class="mobile-nav" open>
+        <summary>Documentation menu</summary>
+        <nav>
+          <ul class="home">
+            <li><a href="/docs/" aria-current={here === "/docs/" ? "page" : undefined}>Home</a></li>
+          </ul>
+          {SECTIONS.map((s) => {
+            const items = grouped.filter((l) => l.section === s);
+            return items.length > 0 && (
+              <div class="group">
+                <p class="gt">{s}</p>
+                <ul>{items.map((l) => <li><a href={l.href} aria-current={l.href === here ? "page" : undefined}>{l.title}</a></li>)}</ul>
+              </div>
+            );
+          })}
+          {release && (
+            <div class="group tail">
+              <ul><li><a href={release.href} aria-current={release.href === here ? "page" : undefined}>{release.title}</a></li></ul>
+            </div>
+          )}
+        </nav>
+      </details>
+    </aside>
+    <article class="content" data-pagefind-body>
+      <h1>{title}</h1>
+      <div class="prose"><slot /></div>
+      {index >= 0 && (
+        <nav class="pager" aria-label="Previous and next">
+          {prev ? <a href={prev.href} rel="prev"><span>Previous</span>{prev.title}</a> : <span />}
+          {next ? <a href={next.href} rel="next"><span>Next</span>{next.title}</a> : <span />}
+        </nav>
+      )}
+    </article>
+    {toc.length > 1 && (
+      <nav class="toc" aria-label="On this page">
+        <p class="gt">On this page</p>
+        <ul>{toc.map((h) => <li class:list={[{ sub: h.depth === 3 }]}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
+      </nav>
+    )}
+  </div>
+</Base>
+
+<style>
+  /* Narrower side rails leave the article room for wide reference tables. */
+  .docs { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) 11rem; gap: 1.75rem; padding-block: 2.5rem; align-items: start; }
+  .side, .toc { position: sticky; top: calc(var(--header-h) + 1.5rem); max-height: calc(100dvh - var(--header-h) - 3rem); overflow-y: auto; font-size: 0.88rem; }
+  .mobile-nav summary { display: none; }
+  .mobile-nav summary::-webkit-details-marker { display: none; }
+  .gt { margin: 1.25rem 0 0.4rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-primary); }
+  .group:first-child .gt { margin-top: 0; }
+  .home { margin: 0 0 0.35rem; }
+  .home + .group .gt { margin-top: 0.65rem; }
+  .tail { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--divider); }
+  ul { margin: 0; padding: 0; list-style: none; }
+  .side a, .toc a { display: block; padding: 0.3rem 0.55rem; border-left: 2px solid var(--divider); color: var(--text-secondary); text-decoration: none; }
+  .side a:hover, .toc a:hover { color: var(--text-primary); border-left-color: var(--text-secondary); }
+  .side a[aria-current="page"] { color: var(--text-primary); border-left-color: var(--accent); background: var(--surface); font-weight: 600; }
+  .toc .sub a { padding-left: 1.25rem; }
+  .content { min-width: 0; max-width: var(--prose); }
+  h1 { margin: 0 0 1.5rem; font-size: 2.25rem; letter-spacing: -0.02em; }
+  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 3.5rem; }
+  .pager a { display: block; padding: 0.9rem 1.1rem; border: 1px solid var(--divider); border-radius: var(--radius-sm); text-decoration: none; color: var(--text-primary); font-weight: 600; }
+  .pager a:hover { border-color: var(--accent); }
+  .pager a[rel="next"] { text-align: right; }
+  .pager span { display: block; font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); }
+  @media (max-width: 70rem) { .docs { grid-template-columns: 11.5rem minmax(0, 1fr); } .toc { display: none; } }
+  /* Same breakpoint as the header menu, so a phone held sideways does not keep the desktop sidebar. */
+  @media (max-width: 56rem) {
+    .docs { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-block: 1rem 2rem; }
+    .side { position: static; max-height: none; overflow: visible; }
+    .mobile-nav { border: 1px solid var(--divider); border-radius: var(--radius-sm); background: var(--surface); }
+    .mobile-nav summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; padding: 0.75rem 1rem; list-style: none; font-weight: 600; color: var(--text-primary); cursor: pointer; }
+    .mobile-nav summary::after { content: ""; width: 0.45rem; height: 0.45rem; margin-right: 0.2rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-0.12rem) rotate(45deg); flex: none; }
+    .mobile-nav[open] summary::after { transform: translateY(0.12rem) rotate(225deg); }
+    .mobile-nav nav { max-height: calc(100dvh - var(--header-h) - 9rem); overflow-y: auto; overscroll-behavior: contain; padding: 0 0.35rem 0.75rem; }
+    .side a { padding: 0.7rem 0.85rem; }
+    h1 { font-size: 1.8rem; }
+  }
+</style>
+
+<script>
+  import { mount } from "svelte";
+  import Search from "../apps/search/Search.svelte";
+  mount(Search, { target: document.getElementById("search")! });
+  // The menu is always open on wide screens and collapsed on a phone; follow the viewport when it crosses the breakpoint.
+  const narrow = matchMedia("(max-width: 56rem)");
+  const menu = document.querySelector<HTMLDetailsElement>(".mobile-nav");
+  const sync = () => { if (menu) menu.open = !narrow.matches; };
+  sync();
+  narrow.addEventListener("change", sync);
+</script>

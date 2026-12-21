@@ -1,0 +1,4 @@
+    *board_amoled164.cpp.o*
+    /* The AMOLED164 driver: LVGL's flush on core0 and the camera's blit()
+       on core1 (src/camera/camera_stream.cpp), ~7.5 KB. */
+    *waveshare_rp2350_amoled_164.cpp.o*

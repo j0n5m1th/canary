@@ -1,0 +1,16 @@
+{
+  "order": 3,
+  "widgets": [
+    {
+      "label": "A",
+      "type": "boolean",
+      "invert": true,
+      "landscape": {"size": [2, 1], "at": [1, 1]},
+      "topic": "/A",
+      "portrait": {"size": [1, 2], "at": [1, 1]}
+    }
+  ],
+  "version": 1,
+  "portrait": {"grid": [3, 3]},
+  "landscape": {"grid": [3, 3]}
+}

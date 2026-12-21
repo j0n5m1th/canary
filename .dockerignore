@@ -1,0 +1,13 @@
+# The build context is the repository root (docker/Dockerfile copies a few files from it). Everything the
+# image does not need stays out, so the context is small whatever is in the working tree.
+**
+!versions.env
+!scripts/requirements.txt
+!scripts/requirements-dev.txt
+!scripts/setup-dev.py
+!scripts/toolchain_doctor.py
+!scripts/toolchain_fetch.py
+!scripts/pins.py
+!site/package.json
+!site/package-lock.json
+!docker/entrypoint.sh
