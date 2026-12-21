@@ -1,6 +1,6 @@
 # Developer tooling for formatting, linting and the commit hook (not needed to build or test).
 #   pip install -r scripts/requirements-dev.txt
 # Versions are pinned so a local run, the pre-commit hook and CI all format identically.
-clang-format==23.1.5
+clang-format==23.1.8
 ruff==0.17.6
 pre-commit>=4.7.0
