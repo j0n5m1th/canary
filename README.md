@@ -41,7 +41,7 @@ or the match state. The **Systemcore** is the FRC robot controller that replaces
 
 ## What you need
 
-- A [Waveshare RP2350-Touch-AMOLED-1.64](https://www.waveshare.com/rp2350-touch-amoled-1.64.htm)
+- A [Waveshare RP2350-Touch-AMOLED-1.64](https://www.waveshare.com/wiki/RP2350-Touch-AMOLED-1.64)
   board. It is the only supported board.
 - A USB cable that carries data, with USB-C on the board's end. A charge-only cable does not work.
 - A Systemcore, or a computer running the WPILib robot simulator.
