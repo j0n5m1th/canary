@@ -5,6 +5,8 @@
   import { fromHex, loadManifest, type Manifest } from "../../lib/flasher/manifest.ts";
   import { Picoboot } from "../../lib/flasher/picoboot.ts";
   import { BOOTSEL_FILTER, WebUsbTransport } from "../../lib/flasher/transport_webusb.ts";
+  import { send, telemetryEnabled } from "../../lib/telemetry/client.ts";
+  import { parseTeam, type FlashOutcome } from "../../lib/telemetry/events.ts";
 
   interface Config { publicKey: string; releaseBase: string; /** Optional: refuse signed releases older than this epoch. */ minReleaseEpoch?: number }
 
@@ -28,6 +30,30 @@
   let showProgress = $state(false);
   let trace = $state("");
   let traceEl: HTMLPreElement | undefined = $state();
+
+  // Optional: which team this board is for. Sent with the flash result, or on its own with Share.
+  const canShare = telemetryEnabled();
+  let teamText = $state("");
+  let teamNote = $state("");
+  let sharing = $state(false);
+  const team = $derived(parseTeam(teamText));
+  const teamInvalid = $derived(teamText.trim() !== "" && team === null);
+
+  const thank = (n: number) => { teamNote = `Thanks, team ${n}!`; };
+
+  async function shareTeam() {
+    if (team === null) return;
+    const n = team;
+    sharing = true;
+    if (await send({ type: "team", team: n })) thank(n);
+    else teamNote = "Could not send it. Try again later.";
+    sharing = false;
+  }
+
+  /** Counts the flash. Not awaited, and never fails: nothing about the flash depends on it. */
+  function reportFlash(outcome: FlashOutcome, flashed: string | null, n: number | null) {
+    void send({ type: "flash", outcome, version: flashed, team: n }).then((ok) => { if (ok && n !== null) thank(n); });
+  }
 
   const setStatus = (text: string, kind: Kind = "info") => { status = text; statusKind = kind; };
 
@@ -97,6 +123,9 @@
   async function run(device: USBDevice) {
     // The choice is made on the page before connecting; read it once, and lock it for the run.
     const wantDelete = deleteLogs;
+    const forTeam = team;
+    let release: string | null = null;
+    teamNote = "";
     running = true;
     started = true;
     logsNote = "";
@@ -110,13 +139,16 @@
       addTrace(`opened ${device.productName ?? "device"} (${device.vendorId.toString(16)}:${device.productId.toString(16)})`);
       setStatus("Board connected. Downloading and checking the release…");
       const { manifest, image } = await prepareRelease();
+      release = manifest.version;
       const result = await flash({ picoboot: new Picoboot(transport), manifest, image, deleteLogs: wantDelete, onProgress, onLog: addTrace, onNotice: (t) => { logsNote = t; } });
       const deleted = result.logBytesDeleted > 0 ? ` Deleted ${result.logBundlesDeleted} saved log${result.logBundlesDeleted === 1 ? "" : "s"}.` : "";
       setStatus(`Flashed version ${result.version} and verified it by reading it back.${deleted} The board is restarting; check its screen. Do not unplug it until the screen comes up.`, "ok");
+      reportFlash("ok", release, forTeam);
     } catch (e) {
       const kind = e instanceof FlashError ? e.kind : "error";
       setStatus(kind === "verify" ? "Verification failed" : kind === "logs" ? "Flashed, but the saved logs were not deleted" : "Flashing did not complete", "error");
       flashError = (e as Error).message;
+      reportFlash(kind, release, forTeam);
     } finally {
       await wakeLock?.release().catch(() => {});
       await transport?.close();
@@ -198,6 +230,17 @@
             <label><input type="checkbox" id="logs-delete" bind:checked={deleteLogs} disabled={running}> Also delete the saved logs</label>
             <p class="hint">Optional. Permanently deletes the support bundles saved on the board, after the new firmware has been written and verified; it adds about a minute to look for them. Leave it unchecked to keep them. Export them from the board's menu first if you want a copy.</p>
           </div>
+          {#if canShare}
+            <div id="team">
+              <label for="team-number">FRC team number (optional)</label>
+              <div class="team-row">
+                <input id="team-number" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="1234" bind:value={teamText} oninput={() => { teamNote = ""; }} aria-describedby="team-hint" aria-invalid={teamInvalid}>
+                <button id="team-share" class="btn secondary" type="button" onclick={shareTeam} disabled={team === null || sharing}>Share without flashing</button>
+              </div>
+              <p id="team-hint" class="hint">Tells the Canary project which teams it is helping. It is sent with the result when you flash. <a href="/docs/privacy/">What this site records</a>.</p>
+              <p id="team-note" class="hint" role="status">{teamInvalid ? "That is not a team number (1 to 99999), so it will not be sent." : teamNote}</p>
+            </div>
+          {/if}
           <button id="connect-btn" class="btn" type="button" onclick={connect} disabled={mode !== "ready"}>{started ? "Flash again" : "Connect and flash"}</button>
       </div>
 
@@ -249,6 +292,13 @@
   #logs input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin-right: 0.5rem; vertical-align: -0.15rem; accent-color: var(--accent); }
   .hint { font-size: 0.9rem; }
   #logs { margin: 0 0 1rem; }
+  #team { margin: 0 0 1rem; }
+  #team label { display: block; margin: 0 0 0.35rem; color: var(--text-primary); }
+  .team-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.35rem; }
+  #team-number { width: 7rem; padding: 0.4rem 0.55rem; border: 1px solid var(--glass-border); border-radius: var(--radius-sm); background: var(--glass); color: var(--text-primary); font: inherit; }
+  #team-number:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+  #team-number[aria-invalid="true"] { border-color: var(--danger); }
+  #team-note:empty { display: none; }
   progress { width: 100%; height: 0.9rem; border: 0; border-radius: 0.45rem; overflow: hidden; background: var(--divider); accent-color: var(--accent); }
   progress::-webkit-progress-bar { background: var(--divider); }
   progress::-webkit-progress-value { background: var(--accent); }

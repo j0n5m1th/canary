@@ -1,0 +1,7 @@
+---
+// Counts a page view on the hosted site (lib/telemetry). A component, so the Systemcore build leaves the script out.
+---
+<script>
+  import { sendPageview } from "../lib/telemetry/client.ts";
+  sendPageview();
+</script>

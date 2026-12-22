@@ -570,7 +570,8 @@ measure with `python scripts/report-memory.py`. The rules and their reasons:
   flasher and the **Builder** (page map: [site/README.md](../site/README.md)). The flasher is a
   WebUSB page (Chrome or Edge, over HTTPS or localhost): it erases exactly the image's sectors on a
   board in BOOTSEL, writes, reads back and compares SHA-256, then reboots. A release's signed manifest may declare an erasable `saved-logs` range, which the page
-  clears only if the user opts in. Only the `canary` image is offered.
+  clears only if the user opts in. Only the `canary` image is offered. A separate Worker counts page
+  views and flashes ([releasing.md](releasing.md#telemetry)).
 - The Builder lays out a custom page by dragging widgets onto a simulated board and exports the
   JSON. The firmware's own parser and page code run in the browser as WebAssembly
   (`tools/pagebuilder/`, `scripts/build-pagebuilder-wasm.py`). `ipk/` and `scripts/build-ipk.py`

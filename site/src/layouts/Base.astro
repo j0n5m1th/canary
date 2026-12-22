@@ -4,6 +4,7 @@ import { CSP, CSP_SYSTEMCORE } from "../csp.mjs";
 import { SYSTEMCORE } from "../lib/target.ts";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import Pageview from "../components/Pageview.astro";
 
 interface Props {
   title: string;
@@ -29,5 +30,6 @@ const full = title === "Canary" ? title : `${title} · Canary`;
     <Header />
     <main id="main"><slot /></main>
     {!app && !SYSTEMCORE && <Footer />}
+    {!SYSTEMCORE && <Pageview />}
   </body>
 </html>

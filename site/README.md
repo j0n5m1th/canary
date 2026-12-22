@@ -100,6 +100,7 @@ outside the repository ([docs/releasing.md](../docs/releasing.md#hosting-the-sit
 | `build.mjs` | Astro build + Pagefind + udev rule + example pages. `--out`, `--keep-releases`, `--require-pagebuilder`, `--systemcore` |
 | `tools/stage-site.ts` | `npm run stage-site -- <release-dir> [--out dist]`: builds the site, verifies the signed release files, stages them |
 | `tools/deploy.ts` | `npm run deploy`: verifies the staged tree, then runs the pinned wrangler |
+| `telemetry/`, `tools/telemetry.ts` | The telemetry Worker (its own, on `/api/*`) and `npm run telemetry`: its setup and reports |
 
 Per release (the full procedure is in docs/releasing.md, "Hosting the site"):
 
@@ -123,6 +124,15 @@ npm run deploy -- --dry-run              # then, with the owner's say-so: npm ru
 - `npm run deploy` runs `npx --yes wrangler@4.141.0 deploy` against `wrangler.toml`. Wrangler is pinned in the
   script and is not a package dependency. Authenticate with `npx wrangler@4.141.0 login` on the owner's machine;
   never put a token in the repository.
+
+### Telemetry
+
+`src/components/Pageview.astro` counts page views and the flasher reports each flash, with a team number if one was
+typed. `src/lib/telemetry/events.ts` defines the events and is the one check the page and the Worker share: a new field
+goes there, in a migration, and on the privacy page (`src/content/docs/privacy.md`). The page sends only when its host is
+`canary.jon-smith.dev`, so previews, forks and the Systemcore package record nothing and do not show the team field.
+`e2e/telemetry.spec.ts` opens that host name against the local build. Setup, reports and limits:
+[docs/releasing.md](../docs/releasing.md#telemetry).
 
 ### Testing from a phone
 

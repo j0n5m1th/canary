@@ -21,6 +21,10 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
 - The Systemcore page builder package now carries the documentation too, with its search, at `http://<systemcore>:5804/docs/`,
   so the references are there with no internet. Its header links the builder and the docs.
 
+- The web flasher has an optional field for your FRC team number, so the project can see which teams it is helping.
+  The website now also counts page views and flashes, with no cookies or visitor ID. The board itself sends nothing.
+  Details are on the site's Privacy page.
+
 ### Changed
 
 - The built-in page `CTRESwerve` is now `Swerve`, since it follows whichever library the robot runs. A robot that
