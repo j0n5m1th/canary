@@ -15,8 +15,8 @@ zone_name = "jon-smith.dev"
 [[d1_databases]]
 binding = "DB"
 database_name = "canary-telemetry"
-# Not a secret. Replace with the id that `npm run telemetry -- create` prints.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Not a secret. The id that `npm run telemetry -- create` printed.
+database_id = "bc3074b4-2c24-4658-bc08-59bf1fc19ab2"
 
 # Per event type and address, per Cloudflare location. Cloudflare counts approximately.
 [[ratelimits]]
