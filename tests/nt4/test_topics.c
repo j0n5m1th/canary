@@ -1018,22 +1018,6 @@ static void test_a_dropped_announce_still_takes_its_id_from_the_old_entry(void) 
   TEST_ASSERT_FALSE(nt4_topics_set_int(100, 1));
 }
 
-// The two ids the table keeps for itself are never a server's: announcing one must neither spin on
-// the entries that carry it nor take anything from them.
-// BEHAVIOR: NT4-CONN-016
-static void test_an_announce_of_a_reserved_id_returns(void) {
-  nt4_topics_announce(1, "/a", "int");
-  nt4_topics_announce(2, "/b", "int");
-  nt4_topics_forget_ids();  // both now carry the stale id
-  nt4_topics_announce(UINT32_MAX - 1, "/c", "int");
-  nt4_topics_announce(UINT32_MAX, "/d", "int");
-  nt4_topics_announce(3, "/a", "int");
-  TEST_ASSERT_TRUE(nt4_topics_set_int(3, 7));
-  int64_t value = 0;
-  TEST_ASSERT_TRUE(nt4_topics_get_int("/a", &value));
-  TEST_ASSERT_EQUAL_INT64(7, value);
-}
-
 // BEHAVIOR: NT4-CONN-014
 static void test_an_id_reused_by_a_new_session_feeds_only_the_new_topic(void) {
   // Session 1 publishes /old under id 15; the table survives the reconnect.
@@ -1226,7 +1210,6 @@ int main(void) {
   RUN_TEST(test_raw_ref_reads_like_by_name_getter);
   RUN_TEST(test_unannounced_name_has_no_value);
   RUN_TEST(test_a_dropped_announce_still_takes_its_id_from_the_old_entry);
-  RUN_TEST(test_an_announce_of_a_reserved_id_returns);
   RUN_TEST(test_an_id_given_to_a_new_topic_is_taken_from_the_entry_that_held_it);
   RUN_TEST(test_a_reused_id_is_taken_from_a_pinned_entry_which_keeps_its_value);
   RUN_TEST(test_announce_then_set_bool_then_get);

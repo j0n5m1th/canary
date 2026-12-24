@@ -26,6 +26,11 @@ extern "C" {
 // Every topic that belongs to one Board is under DEVICE_TOPIC_ROOT "<id>/".
 #define DEVICE_TOPIC_ROOT "/Canary/Devices/"
 
+// The prefixes a Board asks the server to announce, names only (nt4_watch_devices()): every Board's
+// topics, and the common status ones a lone Board publishes and later withdraws. The server sends no
+// unannounce for a topic a client only published, and then leaves a later topic unannounced to it.
+#define DEVICE_WATCHED_PREFIXES {DEVICE_TOPIC_ROOT, "/Canary/Status/"}
+
 typedef enum {
   DEVICE_TOPIC_PREFIX = 0,  // "/Canary/Devices/<id>/", the one subscription covering the inputs
   DEVICE_TOPIC_ACTIVE_PAGE,

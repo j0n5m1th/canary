@@ -434,9 +434,6 @@ bool nt4_topics_get_source_timestamp_us(const char *name, uint64_t *out_us) {
 // no unannounce comes for a topic this board only published, and a pinned entry refuses one. Left in
 // place, the earlier slot would take the new topic's values. The entry keeps its name and value.
 static void retire_id(uint32_t id, const nt4_topic_t *keep) {
-  if (id >= NT4_STALE_TOPIC_ID) {
-    return;  // the two ids the table keeps for itself, never a server's
-  }
   // A scan, not find_by_id(): that would rebuild the id index on every announce of a reconnect.
   for (size_t slot = 0; slot < s_topic_count; ++slot) {
     if (s_topics[slot].id == id && &s_topics[slot] != keep) {

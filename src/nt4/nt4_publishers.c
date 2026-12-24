@@ -545,11 +545,11 @@ bool nt4_watch_devices(void) {
   if (s_watching_devices || !nt4_transport_open()) {
     return s_watching_devices;
   }
-  static const char *const kTopics[] = {DEVICE_TOPIC_ROOT};
+  static const char *const kTopics[] = DEVICE_WATCHED_PREFIXES;
   char payload[160];
-  const size_t len = nt4_subscribe_payload_build(kTopics, 1, NT4_DEVICES_SUBUID,
-                                                 "{\"prefix\":true,\"topicsonly\":true}", payload,
-                                                 sizeof(payload));
+  const size_t len = nt4_subscribe_payload_build(
+      kTopics, sizeof(kTopics) / sizeof(kTopics[0]), NT4_DEVICES_SUBUID,
+      "{\"prefix\":true,\"topicsonly\":true}", payload, sizeof(payload));
   s_watching_devices = len != 0 && nt4_transport_send_ws_text(payload) == ERR_OK;
   return s_watching_devices;
 }

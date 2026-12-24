@@ -147,6 +147,7 @@ static void test_upgrade_request_hard_error_closes(void) {
 
 // ---- the other Boards' topic names --------------------------------------------------------------
 
+// BEHAVIOR: NT4-CONN-017
 // Asked for only when a save first needs it (log_store/log_turn.h): names without values, once per
 // session, and again after a reconnect.
 static void test_the_device_topic_names_are_asked_for_once_a_session(void) {
@@ -157,7 +158,9 @@ static void test_the_device_topic_names_are_asked_for_once_a_session(void) {
   TEST_ASSERT_TRUE(nt4_watch_devices());
   parse_wire();
   TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"topicsonly\":true"));
-  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("[\"/Canary/Devices/\"]"));
+  // The common status names too: a lone board publishes them, and the server sends no unannounce for
+  // a topic a client only published (NT4-CONN-017).
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("[\"/Canary/Devices/\",\"/Canary/Status/\"]"));
 }
 
 // A page may hold a publisher per widget (9), and a save started over it needs two more for its turn
