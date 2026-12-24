@@ -34,13 +34,12 @@ DEVICE_NAME(s_status_pages, "Status/Pages");
 DEVICE_NAME(s_status_debug_log, "Status/DebugLog");
 DEVICE_NAME(s_status_save_waiting, "Status/SaveWaiting");
 DEVICE_NAME(s_status_saving, "Status/Saving");
-DEVICE_NAME(s_excluded_pages, "ExcludedPages");
 
 const char *const g_device_topics[DEVICE_TOPIC_COUNT] = {
     s_prefix,           s_active_page,         s_accent_color,     s_render_orientation,
     s_pages_prefix,     s_bootsel_mode,        s_log_save,         s_log_export,
     s_status_info,      s_status_current_page, s_status_page_keys, s_status_pages,
-    s_status_debug_log, s_status_save_waiting, s_status_saving,    s_excluded_pages,
+    s_status_debug_log, s_status_save_waiting, s_status_saving,
 };
 
 static char s_id[DEVICE_ID_LEN + 1] = ID_PLACEHOLDER;

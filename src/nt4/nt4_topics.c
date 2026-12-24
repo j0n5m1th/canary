@@ -429,9 +429,23 @@ bool nt4_topics_get_source_timestamp_us(const char *name, uint64_t *out_us) {
 #endif
 }
 
+// The server has just given `id` to the topic `name`, so any other entry holding it is out of date:
+// no unannounce comes for a topic this board only published, and a pinned entry refuses one. Left in
+// place, the earlier slot would take the new topic's values. The entry keeps its name and value.
+static void retire_id(uint32_t id, const nt4_topic_t *keep) {
+  nt4_topic_t *holder;
+  while ((holder = find_by_id(id)) != NULL && holder != keep) {
+    holder->id = NT4_STALE_TOPIC_ID;
+    s_id_index_dirty = true;
+  }
+}
+
 void nt4_topics_announce(uint32_t id, const char *name, const char *type) {
   nt4_topic_t *topic = find_by_name(name);
   const bool is_new = topic == NULL;
+  if (topic == NULL || topic->id != id) {
+    retire_id(id, topic);
+  }
   if (is_new) {
     if (s_topic_count >= NT4_MAX_TOPICS) {
       ++s_dropped_announces;

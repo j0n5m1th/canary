@@ -187,22 +187,18 @@ static void test_the_board_subscribes_to_the_list(void) {
   TEST_ASSERT_TRUE(nt4_subscriptions_contains(NT4_EXCLUDED_PAGES_TOPIC));
 }
 
-// As for every setting, the board's own list overrides the common one while it is not empty.
-// BEHAVIOR: MULTI-003
-static void test_this_boards_own_list_overrides_the_common_one(void) {
+// The list is one setting for every board: a list under a board's own prefix is not read, unlike the
+// board's own page, accent color and orientation.
+static void test_a_list_addressed_to_one_board_is_ignored(void) {
   constexpr uint32_t kOwnId = 9;
-  announce(kOwnId, device_topic(DEVICE_TOPIC_EXCLUDED_PAGES), "string[]");
+  const std::string own = std::string(device_topic(DEVICE_TOPIC_PREFIX)) + "ExcludedPages";
+  announce(kOwnId, own.c_str(), "string[]");
   connect();
   exclude({"FMS"});
+  // Were it read, a non-empty list of its own would replace the common one and bring FMS back.
   std::string frame = record(kOwnId, 20);
   frame += static_cast<char>(0x91);
-  frame += short_string("Radio");
-  apply_frame(frame);
-  poll();
-  TEST_ASSERT_EQUAL_STRING("Pre-Match FMS Swerve Field Alerts Overview System Factory",
-                           page_keys().c_str());
-  frame = record(kOwnId, 20);
-  frame += static_cast<char>(0x90);  // emptied: back to the common list
+  frame += short_string("mjpg:x");  // an element even the camera filter keeps
   apply_frame(frame);
   poll();
   TEST_ASSERT_EQUAL_STRING("Pre-Match Swerve Field Alerts Radio Overview System Factory",
@@ -362,7 +358,7 @@ int main(void) {
 
   UNITY_BEGIN();
   RUN_TEST(test_the_board_subscribes_to_the_list);
-  RUN_TEST(test_this_boards_own_list_overrides_the_common_one);
+  RUN_TEST(test_a_list_addressed_to_one_board_is_ignored);
   RUN_TEST(test_with_no_list_every_built_in_page_is_swipeable);
   RUN_TEST(test_excluded_pages_leave_the_page_keys_and_the_swipe_order);
   RUN_TEST(test_a_new_list_replaces_the_old_one_and_an_empty_one_restores_everything);

@@ -706,7 +706,6 @@ void page_loader_poll(uint32_t now_ms) {
       nt4_forget_unannounced(device_topic(DEVICE_TOPIC_ACCENT_COLOR));
       nt4_forget_unannounced(device_topic(DEVICE_TOPIC_RENDER_ORIENTATION));
       nt4_forget_unannounced(device_topic(DEVICE_TOPIC_ACTIVE_PAGE));
-      nt4_forget_unannounced(device_topic(DEVICE_TOPIC_EXCLUDED_PAGES));
       for (KeyEntry &entry : s_keys) {
         if (entry.in_use && !entry.announced) {
           forget_key(entry);

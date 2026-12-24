@@ -120,8 +120,8 @@ typedef enum {
 // first free entry big enough for it, smallest class first, so a camera array only lands in
 // a large entry once the small ones are gone. An EMPTY array (a camera "modes" array, which the
 // retention policy empties, or a selectable's "options": []) takes no entry at all.
-// 4 x 512 + 4 x 384 = 3,584 bytes.
-#define NT4_STRING_ARRAY_SMALL_SLOTS 4
+// 4 x 512 + 3 x 384 = 3,200 bytes.
+#define NT4_STRING_ARRAY_SMALL_SLOTS 3
 #define NT4_STRING_ARRAY_LARGE_SLOTS 4
 #define NT4_STRING_ARRAY_POOL_SIZE (NT4_STRING_ARRAY_SMALL_SLOTS + NT4_STRING_ARRAY_LARGE_SLOTS)
 

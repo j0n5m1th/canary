@@ -4,7 +4,6 @@
 #include <string.h>
 
 #include "debug_log.h"
-#include "identity/device_identity.h"
 #include "nt4_msgpack.h"
 #include "nt4_router.h"
 #include "nt4_topic_names.h"
@@ -20,9 +19,7 @@ static bool keeps_every_element(uint32_t id) {
   if (name == NULL) {
     return false;
   }
-  // The common list and each Board's own (identity/device_identity.h).
-  if (strcmp(name, NT4_EXCLUDED_PAGES_TOPIC) == 0 ||
-      strcmp(name, device_topic(DEVICE_TOPIC_EXCLUDED_PAGES)) == 0) {
+  if (strcmp(name, NT4_EXCLUDED_PAGES_TOPIC) == 0) {
     return true;
   }
   static const char kSuffix[] = NT4_OPTION_LIST_NAME_SUFFIX;

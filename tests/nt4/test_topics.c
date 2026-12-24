@@ -970,6 +970,42 @@ static void test_unannounce_then_reannounce_under_new_id_and_type(void) {
   TEST_ASSERT_FALSE(nt4_topics_set_int(1, 1));
 }
 
+// The server sends no unannounce for a topic the board only published (it never subscribed to it),
+// and a pinned entry refuses one, so an id can outlive its topic here. When the server gives that id
+// to another topic, the new one gets the values.
+// BEHAVIOR: NT4-CONN-016
+static void test_an_id_given_to_a_new_topic_is_taken_from_the_entry_that_held_it(void) {
+  nt4_topics_announce(1388, "/Canary/Status/DebugLog", "string");  // published, later withdrawn
+  nt4_topics_announce(1388, "/Canary/ExcludedPages", "string");
+  TEST_ASSERT_TRUE(nt4_topics_set_string(1388, "x", 1));
+  char text[8] = "";
+  TEST_ASSERT_TRUE(nt4_topics_get_string("/Canary/ExcludedPages", text, sizeof(text)));
+  TEST_ASSERT_EQUAL_STRING("x", text);
+  TEST_ASSERT_FALSE(nt4_topics_get_string("/Canary/Status/DebugLog", text, sizeof(text)));
+}
+
+// The same when the new holder of the id is an existing entry announced again, and when the old
+// holder is one the board pinned by writing it itself: it keeps its value and takes a new id later.
+// BEHAVIOR: NT4-CONN-016
+static void test_a_reused_id_is_taken_from_a_pinned_entry_which_keeps_its_value(void) {
+  nt4_topics_set_string_local("/Canary/ActivePage", "string", "FMS");
+  nt4_topics_announce(1388, "/Canary/ActivePage", "string");
+  nt4_topics_announce(5, "/Canary/BootselMode", "boolean");
+  nt4_topics_announce(1388, "/Canary/BootselMode", "boolean");
+  TEST_ASSERT_TRUE(nt4_topics_set_bool(1388, true));
+  bool value = false;
+  TEST_ASSERT_TRUE(nt4_topics_get_bool("/Canary/BootselMode", &value));
+  TEST_ASSERT_TRUE(value);
+  char text[8] = "";
+  TEST_ASSERT_TRUE(nt4_topics_get_string("/Canary/ActivePage", text, sizeof(text)));
+  TEST_ASSERT_EQUAL_STRING("FMS", text);
+
+  nt4_topics_announce(9, "/Canary/ActivePage", "string");
+  TEST_ASSERT_TRUE(nt4_topics_set_string(9, "Radio", 5));
+  TEST_ASSERT_TRUE(nt4_topics_get_string("/Canary/ActivePage", text, sizeof(text)));
+  TEST_ASSERT_EQUAL_STRING("Radio", text);
+}
+
 // BEHAVIOR: NT4-CONN-014
 static void test_an_id_reused_by_a_new_session_feeds_only_the_new_topic(void) {
   // Session 1 publishes /old under id 15; the table survives the reconnect.
@@ -1161,6 +1197,8 @@ int main(void) {
   RUN_TEST(test_generation_changes_on_every_store_and_only_then);
   RUN_TEST(test_raw_ref_reads_like_by_name_getter);
   RUN_TEST(test_unannounced_name_has_no_value);
+  RUN_TEST(test_an_id_given_to_a_new_topic_is_taken_from_the_entry_that_held_it);
+  RUN_TEST(test_a_reused_id_is_taken_from_a_pinned_entry_which_keeps_its_value);
   RUN_TEST(test_announce_then_set_bool_then_get);
   RUN_TEST(test_set_value_for_unannounced_id_fails);
   RUN_TEST(test_get_wrong_type_fails);
