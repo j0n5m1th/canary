@@ -71,7 +71,7 @@ The module that repeats an Exchange on a schedule for as long as the data is Wan
 _Avoid_: Poll client, HTTP client
 
 **Wanted**:
-The state of a data source that a widget has recently asked for. A source that is not Wanted starts no new Exchange, but keeps its last reading.
+The state of a data source that a widget has recently asked for. A source that is not Wanted starts no new Exchange; whether it keeps its last reading is up to the source (the radio drops it).
 _Avoid_: Active, enabled, demanded
 
 **Demand group**:

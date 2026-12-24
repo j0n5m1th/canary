@@ -240,16 +240,25 @@ void LVBarGauge::set_value(double value) {
   const bool formatted = lv_key_value::format_double(value, decimals_, buffer, sizeof(buffer)) != 0;
   if (formatted) {
     lv_key_value::append_unit(buffer, sizeof(buffer), unit_);
-  }
-  if (formatted && std::strcmp(value_text_, buffer) != 0) {
-    cstr_copy(value_text_, sizeof(value_text_), buffer);
-    lv_label_set_text_static(value_label_, value_text_);
-    update_layout();  // the value's width decides the form
+    show_value_text(buffer);
   }
 
   lv_bar_set_value(bar_, lv_bar_gauge::to_bar_value(value, min_value_, max_value_), LV_ANIM_OFF);
 
   repaint_band(value);
+}
+
+void LVBarGauge::show_value_text(const char *text) {
+  if (std::strcmp(value_text_, text) != 0) {
+    cstr_copy(value_text_, sizeof(value_text_), text);
+    lv_label_set_text_static(value_label_, value_text_);
+    update_layout();  // the value's width decides the form
+  }
+}
+
+void LVBarGauge::clear() {
+  show_value_text("--");
+  lv_bar_set_value(bar_, 0, LV_ANIM_OFF);
 }
 
 // ============================================================================

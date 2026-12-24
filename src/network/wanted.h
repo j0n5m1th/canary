@@ -3,7 +3,7 @@
 #include <cstdint>
 
 // Wanted: the claim readers make on a data source, "somebody still wants this". A source that is not
-// Wanted starts no new traffic, but keeps its last reading. Pure, clock-free logic: the caller supplies
+// Wanted starts no new traffic; keeping its last reading is up to the source. Pure, clock-free logic: the caller supplies
 // the uptime in milliseconds, so the timing rules are host-testable without lwIP. Used by HttpPoller
 // (one claim per HTTP client, through http_poll_schedule.h's Schedule) and by hub_demand.h (one claim per
 // hub topic group).

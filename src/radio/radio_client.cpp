@@ -15,6 +15,7 @@
 #include "radio_client_schedule.h"
 #include "radio_status_parser.h"
 #include "systemcore_diag/systemcore_diag_client.h"
+#include "uptime_ms.h"
 
 namespace {
 
@@ -34,10 +35,9 @@ char s_body[kBodyCap];
 size_t s_body_len = 0;
 
 radio_status_t s_status = {};
-// The last good reading (s_status and the trip time) belongs to the Systemcore session it came from: with
-// the link down, or in a later session, there is none.
+// The current reading (s_status and the trip time): dropped by a failed request, and it belongs to the
+// Systemcore session it came from, so with the link down, or in a later session, there is none.
 systemcore_session::Stamp s_reading;
-bool s_reachable = false;
 uint32_t s_request_start_us = 0;  // stamped in prepare(), before the connect
 uint32_t s_trip_us = 0;
 
@@ -79,7 +79,7 @@ bool parse_body_and_update_status() {
   const char *json = static_cast<const char *>(memchr(s_body, '{', s_body_len));
   if (json == nullptr) {
     debug_log_linef("[Radio] no JSON body in %u response bytes", (unsigned)s_body_len);
-    s_reachable = false;
+    s_reading.drop();
     return false;
   }
   radio_status_t parsed;
@@ -91,12 +91,11 @@ bool parse_body_and_update_status() {
   if (r != RADIO_STATUS_PARSE_OK && !truncated_but_usable) {
     debug_log_linef("[Radio] status parse failed (%d) after %u bytes", (int)r,
                     (unsigned)s_body_len);
-    s_reachable = false;
+    s_reading.drop();
     return false;
   }
   s_status = parsed;
   s_reading.take();
-  s_reachable = true;
   s_trip_us = (uint32_t)(time_us_32() - s_request_start_us);
   return true;
 }
@@ -126,21 +125,18 @@ bool on_done(HttpGetResult result, int err) {
     case HttpGetResult::kTruncated:   // closed early: parse what came, as the parser decides
     case HttpGetResult::kStopped:
       return parse_body_and_update_status();
-    case HttpGetResult::kTcpError:
-    case HttpGetResult::kRefused:
-      s_reachable = false;
-      return false;
     case HttpGetResult::kHttpError:
       debug_log_linef("[Radio] HTTP answer %d", err);
-      s_reachable = false;
+      s_reading.drop();
       return false;
+    case HttpGetResult::kTcpError:
+    case HttpGetResult::kRefused:
     case HttpGetResult::kTimeout:
       // The radio is past the Systemcore, so a stalled TCP connection has to be reaped by the client.
     case HttpGetResult::kConnectFailed:
-      s_reachable = false;
-      return false;
     case HttpGetResult::kSendFailed:
     case HttpGetResult::kRecvError:
+      s_reading.drop();
       return false;
   }
   return false;
@@ -178,9 +174,29 @@ constexpr HttpPollerClient kClient = {80,                                       
                                       on_done};                                  // on_done
 HttpPoller s_poller(&kClient);
 
-// Called by every provider below (a widget polls them every main-loop pass while its page is up).
-void mark_radio_wanted() {
+uint32_t s_asked_ms = 0;  // when a provider last asked
+
+// The radio answered the last request, in this Systemcore session. Every provider asks this first,
+// which also marks the radio Wanted (a widget polls them every main-loop pass while its page is up).
+// A reading nothing has asked about for so long that polling stopped is old, and dropped.
+bool have_reading() {
+  const uint32_t now = uptime_ms();
+  if (now - s_asked_ms > kWantedForMs) {
+    s_reading.drop();
+  }
+  s_asked_ms = now;
   s_poller.want();
+  return s_reading.valid();
+}
+
+// The current reading's active band, or nullptr (no current reading, or no band).
+const radio_band_t *current_band() {
+  return have_reading() ? radio_status_active_band(&s_status) : nullptr;
+}
+
+bool no_value(char *out, size_t out_size) {
+  snprintf(out, out_size, "--");
+  return true;
 }
 
 }  // namespace
@@ -189,7 +205,6 @@ void radio_client_init() {
   s_poller.init();
   s_radio_ip[0] = '\0';
   s_reading.drop();
-  s_reachable = false;
 }
 
 // Needs the NT4 connection up: that's what tells us which Systemcore we attached to
@@ -202,14 +217,9 @@ void radio_client_poll() {
 
 // --- LocalKeyValueProvider implementations ---------------------------------
 
-// The active band's bandwidth, when the last fetch reported one. A fetch without the field leaves the bar
-// on its last reading (the widget keeps what it has when this returns false) rather than driving it to zero.
+// The active band's bandwidth. False (the bar shows "--") without a current reading that has the field.
 bool radio_provide_bandwidth_mbps(double *mbps) {
-  mark_radio_wanted();
-  if (!s_reading.valid()) {
-    return false;
-  }
-  const radio_band_t *band = radio_status_active_band(&s_status);
+  const radio_band_t *band = current_band();
   if (band == nullptr || !band->have_bandwidth) {
     return false;
   }
@@ -218,84 +228,64 @@ bool radio_provide_bandwidth_mbps(double *mbps) {
 }
 
 bool radio_provide_reachable(char *out, size_t out_size) {
-  mark_radio_wanted();
-  if (!s_reading.valid()) {
-    return false;
-  }
-  snprintf(out, out_size, "%s", s_reachable ? "Yes" : "No");
+  snprintf(out, out_size, "%s", have_reading() ? "Yes" : "No");
   return true;
 }
 
 bool radio_provide_status(char *out, size_t out_size) {
-  mark_radio_wanted();
-  if (!s_reading.valid() || !s_status.have_status) {
-    return false;
+  if (!have_reading() || !s_status.have_status) {
+    return no_value(out, out_size);
   }
   snprintf(out, out_size, "%s", s_status.status);
   return true;
 }
 
 bool radio_provide_version(char *out, size_t out_size) {
-  mark_radio_wanted();
-  if (!s_reading.valid() || !s_status.have_version) {
-    return false;
+  if (!have_reading() || !s_status.have_version) {
+    return no_value(out, out_size);
   }
   snprintf(out, out_size, "%s", s_status.version);
   return true;
 }
 
 bool radio_provide_band(char *out, size_t out_size) {
-  mark_radio_wanted();
-  if (!s_reading.valid()) {
-    return false;
+  if (!have_reading()) {
+    return no_value(out, out_size);
   }
   snprintf(out, out_size, "%s", radio_status_active_band_label(&s_status));
   return true;
 }
 
 bool radio_provide_ssid(char *out, size_t out_size) {
-  mark_radio_wanted();
-  if (!s_reading.valid()) {
-    return false;
-  }
-  const radio_band_t *band = radio_status_active_band(&s_status);
+  const radio_band_t *band = current_band();
   if (band == nullptr || !band->have_ssid) {
-    return false;
+    return no_value(out, out_size);
   }
   snprintf(out, out_size, "%s", band->ssid);
   return true;
 }
 
 bool radio_provide_signal(char *out, size_t out_size) {
-  mark_radio_wanted();
-  if (!s_reading.valid()) {
-    return false;
-  }
-  const radio_band_t *band = radio_status_active_band(&s_status);
+  const radio_band_t *band = current_band();
   if (band == nullptr || !band->have_signal_dbm) {
-    return false;
+    return no_value(out, out_size);
   }
   snprintf(out, out_size, "%d dBm", (int)band->signal_dbm);
   return true;
 }
 
 bool radio_provide_snr(char *out, size_t out_size) {
-  mark_radio_wanted();
-  if (!s_reading.valid()) {
-    return false;
-  }
-  const radio_band_t *band = radio_status_active_band(&s_status);
+  const radio_band_t *band = current_band();
   if (band == nullptr || !band->have_snr) {
-    return false;
+    return no_value(out, out_size);
   }
   snprintf(out, out_size, "%d dB", (int)band->signal_noise_ratio);
   return true;
 }
 
 bool radio_provide_trip(char *out, size_t out_size) {
-  mark_radio_wanted();
-  if (!s_reading.valid()) {
-    return false;
+  if (!have_reading()) {
+    return no_value(out, out_size);
   }
   // Whole milliseconds with one decimal -- a radio round trip is tens of
   // ms, so sub-ms precision is noise from the main loop's own scheduling.

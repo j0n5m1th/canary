@@ -56,6 +56,8 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
 
 ### Fixed
 
+- The Radio page shows `Reachable: No` when the radio does not answer, and `--` for every other reading.
+  Before, the page stayed empty, or kept showing the last readings.
 - A radio status reply cut off inside `false` was read one byte past its end.
 - Two boards saving a log bundle at once no longer lose one of them: they take turns.
 - The Systemcore radio forwarding script covers adapters the image renamed `ethadaptN`, not only

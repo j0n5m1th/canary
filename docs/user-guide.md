@@ -153,8 +153,9 @@ Systemcore", then drag the package onto the Systemcore's web page.
 ### Radio
 
 The FRC radio's WiFi link: whether it is reachable, its status, SSID, band, signal, signal-to-noise
-ratio, round-trip time and bandwidth. The page stays empty until the board has connected to the
-Systemcore.
+ratio, round-trip time and bandwidth. Within a few seconds of the radio no longer answering,
+`Reachable` says `No` and every other reading shows `--`. The board does not ask while the robot is
+enabled, so the last readings stay up then.
 
 ![The Radio page](../tests/golden/radio_landscape.png)
 
@@ -363,7 +364,7 @@ after power-up is found when a save starts or the System menu opens.
 | `--` | The value is missing or unreadable. |
 | `None found` on Auto | The robot program has not published an autonomous Selectable. |
 | `No active alerts` | The Systemcore reports no active alerts. |
-| An empty Radio page | The board has not connected to a Systemcore yet, or the radio does not answer. |
+| `Reachable: No` on the Radio page | The radio does not answer. |
 | `Too small` on a custom page | The page gave a widget less room than it needs. See [Minimum sizes](nt4-api.md#minimum-sizes). |
 | A custom page is missing | Read the page's result on `/Canary/Status/Pages`. See [When a page does not show up](custom-pages.md#when-a-page-does-not-show-up). |
 | A camera message | See [Cameras](#cameras). |

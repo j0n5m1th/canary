@@ -343,6 +343,7 @@ lwIP (`tests/netglue/test_radio_client.cpp`).
 
 | ID | Behavior | Expected | Tests |
 |----|----------|----------|-------|
+| RADIO-SHOW-001 | Never an old or empty reading | With no current reading (no answer yet, the last request failed, the Systemcore session ended, or nothing had asked for 5 s) `Reachable` is `No`, every other row is `--` and the bandwidth bar is empty. While the Robot-contact lock stops polling (DISP-021), the last reading stays up. | `test_radio_client`, `test_nt4_numeric_gauges` |
 | RADIO-PARSE-001 | Real captured body: top-level fields | `status`, `version`, `teamNumber` parse correctly. | `test_radio_status_parser` |
 | RADIO-PARSE-002 | Real captured body: band24 fields | `ssid`, `isLinked`, `dataAgeMs`, `bandwidthUsedMbps` parse correctly. | `test_radio_status_parser` |
 | RADIO-PARSE-003 | Real captured body: band6 detected | `networkStatus6`'s presence is recorded even though this bench capture's band6 is otherwise sparse. | `test_radio_status_parser` |

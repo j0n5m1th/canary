@@ -36,9 +36,9 @@ void radio_client_init();
 void radio_client_poll();
 
 // LocalKeyValueProvider-compatible functions (see pages/page.h) for the
-// "Radio" page's WidgetDescriptor table -- each formats whatever the last
-// successful poll produced, or returns false (nothing displayed) before
-// the first successful fetch.
+// "Radio" page's WidgetDescriptor table. Each always answers: with no current
+// reading (the radio did not answer the last request, or has not yet in this
+// session) radio_provide_reachable says "No" and the rest say "--".
 bool radio_provide_reachable(char *out, size_t out_size);
 bool radio_provide_status(char *out, size_t out_size);
 bool radio_provide_version(char *out, size_t out_size);

@@ -35,9 +35,14 @@ NT4BandwidthView::NT4BandwidthView(lv_obj_t *parent, const char *key, const char
 
 void NT4BandwidthView::poll() {
   if (source_ != nullptr) {
+    if (!gate_.ready_local()) {
+      return;
+    }
     double mbps = 0.0;
-    if (gate_.ready_local() && source_(&mbps)) {
+    if (source_(&mbps)) {
       gauge_.set_value(mbps);
+    } else {
+      gauge_.clear();
     }
     return;
   }

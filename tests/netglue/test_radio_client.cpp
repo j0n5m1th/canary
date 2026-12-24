@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 #include "fake_clock.h"
 #include "robot_contact/robot_contact.h"
@@ -136,9 +137,29 @@ static void assert_all_consumed(struct tcp_pcb *pcb) {
   TEST_ASSERT_EQUAL_UINT(0, fake_tcp_unacked_delivered(pcb));
 }
 
+static void assert_reachable(const char *expected) {
+  char text[16];
+  TEST_ASSERT_TRUE_MESSAGE(radio_provide_reachable(text, sizeof text), "an empty Reachable row");
+  TEST_ASSERT_EQUAL_STRING(expected, text);
+}
+
 static bool have_status(void) {
   char text[48];
-  return radio_provide_status(text, sizeof text);
+  TEST_ASSERT_TRUE(radio_provide_status(text, sizeof text));
+  return strcmp(text, "--") != 0;
+}
+
+// Every row but Reachable says "--", and the bandwidth bar has nothing: no old reading stays up.
+static void assert_no_reading_shown(void) {
+  char text[48];
+  for (auto row :
+       {radio_provide_status, radio_provide_version, radio_provide_band, radio_provide_ssid,
+        radio_provide_signal, radio_provide_snr, radio_provide_trip}) {
+    TEST_ASSERT_TRUE(row(text, sizeof text));
+    TEST_ASSERT_EQUAL_STRING("--", text);
+  }
+  double mbps = 0;
+  TEST_ASSERT_FALSE(radio_provide_bandwidth_mbps(&mbps));
 }
 
 static void assert_the_reading_arrived(void) {
@@ -156,8 +177,7 @@ static void assert_the_reading_arrived(void) {
   double mbps = 0;
   TEST_ASSERT_TRUE(radio_provide_bandwidth_mbps(&mbps));
   TEST_ASSERT_EQUAL_DOUBLE(3.5, mbps);
-  TEST_ASSERT_TRUE(radio_provide_reachable(text, sizeof text));
-  TEST_ASSERT_EQUAL_STRING("Yes", text);
+  assert_reachable("Yes");
 }
 
 // The radio answered: the body delivered and the connection closed.
@@ -211,6 +231,7 @@ test_no_request_until_the_systemcore_eth0_address_is_known_then_it_is_asked_agai
   TEST_ASSERT_EQUAL_INT(1, fake_tcp_connect_attempts());
 }
 
+// BEHAVIOR: RADIO-SHOW-001
 static void test_no_new_request_while_the_robot_is_enabled_but_a_running_one_finishes(void) {
   struct tcp_pcb *pcb = connect_and_accept();
   robot_contact::detail::g_locked = true;
@@ -218,6 +239,7 @@ static void test_no_new_request_while_the_robot_is_enabled_but_a_running_one_fin
   fake_tcp_peer_close(pcb);
   assert_the_reading_arrived();  // the request in flight completed
   http_advance_polling(wanted_poll, 10000, 100);
+  assert_the_reading_arrived();  // and stays up while nothing is asked
   TEST_ASSERT_EQUAL_INT(1, fake_tcp_connect_attempts());
   robot_contact::detail::g_locked = false;
   wanted_poll();
@@ -312,18 +334,57 @@ static void test_the_trip_time_covers_the_connect_and_the_exchange_and_survives_
   TEST_ASSERT_EQUAL_STRING("12.0 ms", text);
 }
 
-static void test_a_failed_poll_keeps_the_last_reading_and_reports_the_radio_unreachable(void) {
+// BEHAVIOR: RADIO-SHOW-001
+static void test_a_failed_poll_reports_the_radio_unreachable_and_shows_no_old_values(void) {
   struct tcp_pcb *pcb = connect_and_accept();
   answer(pcb);
   assert_next_request_after(POLL_MS);
   pcb = fake_tcp_last_pcb();
   fake_tcp_accept(pcb);
   fake_tcp_peer_close(pcb);  // nothing came
-  char text[16];
-  TEST_ASSERT_TRUE(radio_provide_reachable(text, sizeof text));
-  TEST_ASSERT_EQUAL_STRING("No", text);
-  TEST_ASSERT_TRUE(radio_provide_ssid(text, sizeof text));
-  TEST_ASSERT_EQUAL_STRING("FRC-TEAM-test", text);
+  assert_reachable("No");
+  assert_no_reading_shown();
+}
+
+// BEHAVIOR: RADIO-SHOW-001
+static void test_reachable_says_no_until_the_radio_has_answered(void) {
+  s_eth_known = false;
+  assert_reachable("No");  // not even an address to ask
+  s_eth_known = true;
+  advance_wanted(BACKOFF_MS);
+  struct tcp_pcb *pcb = fake_tcp_last_pcb();
+  TEST_ASSERT_NOT_NULL(pcb);
+  fake_tcp_refuse(pcb, ERR_RST);
+  assert_reachable("No");
+}
+
+// BEHAVIOR: RADIO-SHOW-001
+static void test_reachable_says_no_again_once_the_session_of_the_reading_is_over(void) {
+  answer(connect_and_accept());
+  assert_reachable("Yes");
+  s_connected = false;
+  radio_client_poll();
+  assert_reachable("No");
+  s_connected = true;
+  assert_reachable("No");  // a new session has not heard from the radio yet
+}
+
+// BEHAVIOR: RADIO-SHOW-001
+static void test_a_reading_is_dropped_once_nothing_has_asked_for_it_for_5_seconds(void) {
+  answer(connect_and_accept());
+  assert_reachable("Yes");
+  fake_clock_advance_ms(WANTED_FOR_MS + 1);  // another page is up: nothing asks, no poll fails
+  assert_reachable("No");
+  assert_no_reading_shown();
+}
+
+// BEHAVIOR: RADIO-SHOW-001
+static void test_a_request_that_cannot_be_written_drops_the_last_reading(void) {
+  answer(connect_and_accept());
+  assert_next_request_after(POLL_MS);
+  fake_tcp_fail_next_write(ERR_MEM, 1);
+  TEST_ASSERT_EQUAL_INT8(ERR_OK, fake_tcp_accept(fake_tcp_last_pcb()));
+  assert_reachable("No");
 }
 
 // ---- answers that are not a reading -----------------------------------------------------------
@@ -568,7 +629,11 @@ int main(void) {
   RUN_TEST(test_body_bytes_in_the_same_segment_as_the_headers_are_read);
   RUN_TEST(test_a_close_that_has_to_abort_returns_err_abrt);
   RUN_TEST(test_the_trip_time_covers_the_connect_and_the_exchange_and_survives_the_71_minute_wrap);
-  RUN_TEST(test_a_failed_poll_keeps_the_last_reading_and_reports_the_radio_unreachable);
+  RUN_TEST(test_a_failed_poll_reports_the_radio_unreachable_and_shows_no_old_values);
+  RUN_TEST(test_reachable_says_no_until_the_radio_has_answered);
+  RUN_TEST(test_reachable_says_no_again_once_the_session_of_the_reading_is_over);
+  RUN_TEST(test_a_reading_is_dropped_once_nothing_has_asked_for_it_for_5_seconds);
+  RUN_TEST(test_a_request_that_cannot_be_written_drops_the_last_reading);
   RUN_TEST(test_an_answer_with_no_json_gives_no_reading_and_backs_off_2_seconds);
   RUN_TEST(test_a_chunk_size_line_before_the_json_is_skipped);
   RUN_TEST(test_a_body_cut_off_mid_value_gives_no_reading);

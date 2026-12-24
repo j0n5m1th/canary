@@ -17,7 +17,7 @@
 //
 // next_at is the client's pacing between exchanges, and whoever ends an exchange sets it: a good
 // reading waits out the refresh period, a failure the shorter retry. It survives the client ceasing
-// to be wanted: the last reading stays on screen and the cadence runs when a reader returns.
+// to be wanted: the cadence runs when a reader returns. Keeping the last reading is the client's choice.
 //
 // next_at is a uint32 of milliseconds compared by the signed difference, folded once per poll at the top
 // of the client's poll() and never left holding an elapsed value, for the reason wanted.h gives for the

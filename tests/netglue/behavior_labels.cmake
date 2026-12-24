@@ -14,6 +14,7 @@ set_tests_properties(test_nt4_ws_lifecycle PROPERTIES LABELS "CONN-010;NT4-CONN-
 set_tests_properties(test_nt4_ws_rx PROPERTIES LABELS "NT4-RX-002;NT4-RX-003")
 set_tests_properties(test_nt4_ws_tx PROPERTIES LABELS "NT4-CONN-005;NT4-CONN-013;NT4-CONN-015")
 set_tests_properties(test_pkg_version_client PROPERTIES LABELS "PKGVER-002")
+set_tests_properties(test_radio_client PROPERTIES LABELS "RADIO-SHOW-001")
 set_tests_properties(test_systemcore_control_client PROPERTIES LABELS "DISP-021")
 set_tests_properties(test_systemcore_session PROPERTIES LABELS "SYSDIAG-011")
 set_tests_properties(test_usb_netif PROPERTIES LABELS "BOOT-004;NT4-CONN-007;NT4-CONN-008")

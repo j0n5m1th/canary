@@ -16,7 +16,7 @@ canary_add_test(test_nt4_bound_topic
 # NT4NumberBar and NT4RadialGauge: what each shows for a double, an int, a change and another topic.
 canary_add_test(test_nt4_numeric_gauges
                 SOURCES test_nt4_numeric_gauges.cpp ${NT4W}/nt4_number_bar.cpp
-                ${NT4W}/nt4_radial_gauge.cpp ${SRC}/widgets/lv_bar_gauge.cpp
+                ${NT4W}/nt4_radial_gauge.cpp ${NT4W}/nt4_bandwidth_view.cpp ${SRC}/widgets/lv_bar_gauge.cpp
                 ${SRC}/widgets/lv_radial_gauge.cpp ${SRC}/debug_log.c ${FAKE_NT4}
                 INCLUDES ${FAKES} MSVC_DISABLE 4996 4244)
 # NT4CameraStream's frame-buffer ownership (freed only after an idle close).

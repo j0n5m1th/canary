@@ -165,7 +165,8 @@ static void until_the_radio_connects(void) {
 
 static bool have_radio_status(void) {
   char text[48];
-  return radio_provide_status(text, sizeof text);
+  TEST_ASSERT_TRUE(radio_provide_status(text, sizeof text));
+  return strcmp(text, "--") != 0;
 }
 
 // Brings the first Systemcore's addresses, the radio's reading and the WiFi access point in.
@@ -202,9 +203,12 @@ static void test_the_phonehome_addresses_and_the_radio_reading_are_forgotten_whe
   TEST_ASSERT_FALSE_MESSAGE(systemcore_diag_provide_wifi_ip(text, sizeof text),
                             "the old Systemcore's WiFi address is still shown");
   TEST_ASSERT_FALSE_MESSAGE(have_radio_status(), "the old radio's reading is still shown");
-  TEST_ASSERT_FALSE(radio_provide_ssid(text, sizeof text));
-  TEST_ASSERT_FALSE(radio_provide_reachable(text, sizeof text));
-  TEST_ASSERT_FALSE(radio_provide_trip(text, sizeof text));
+  TEST_ASSERT_TRUE(radio_provide_ssid(text, sizeof text));
+  TEST_ASSERT_EQUAL_STRING("--", text);
+  TEST_ASSERT_TRUE(radio_provide_reachable(text, sizeof text));
+  TEST_ASSERT_EQUAL_STRING("No", text);  // not the old "Yes"
+  TEST_ASSERT_TRUE(radio_provide_trip(text, sizeof text));
+  TEST_ASSERT_EQUAL_STRING("--", text);
   double mbps = 0;
   TEST_ASSERT_FALSE(radio_provide_bandwidth_mbps(&mbps));
 }

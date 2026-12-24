@@ -17,12 +17,12 @@ is what asks for the data:
 | power, IO link, CAN faults, IMU, network, CAN fps, robot, console, motor-controller or CANivore values | nothing by hand: the read of an on-demand topic (`read_topic()` in `systemcore_diag_providers.cpp`; never inside the getters, [ADR 0019](../adr/0019-providers-claim-wanted-not-the-getters.md)) asks for `systemcore_diag_topic_group(topic)`, the mapping the subscriber uses, even before the topic is announced | that **Demand group** for 5 s (`hub_demand::kWantedForMs`) | `hub_demand::Demand::step()`, called from `hub_demand_poll()` in `systemcore_diag_client.cpp`: one hub subscribe per topic, 110 ms apart |
 | the Wi-Fi AP page (`wifi_ap_provide_summary`) | `wifi_ap_client_want()` | the HTTP poller for 10 s | `wifi_ap_client_poll()`, called through `systemcore_clients::poll()` |
 | the USB or I2C status (`hwmon_provide_usb_status`, `hwmon_provide_i2c_status`) | `hwmon_client_want()` | the HTTP poller for 10 s | `hwmon_client_poll()`, called through `systemcore_clients::poll()` |
-| a radio value | `radio_client` wants, in each `radio_provide_*` | the HTTP poller for 5 s | `radio_client_poll()`, called through `systemcore_clients::poll()` |
+| a radio value | `radio_client` wants, in each `radio_provide_*` | the HTTP poller for 5 s; a reading not asked about for longer is dropped | `radio_client_poll()`, called through `systemcore_clients::poll()` |
 | (nothing: the package check is always wanted) | none | every 15 s, whether or not anything reads it | `pkg_version_client_poll()`, called through `systemcore_clients::poll()` |
 | the core topics (the Overview, System and Factory pages) | none | the whole hub session | subscribed once when the hub link opens |
 
 A group or an HTTP source that is no longer asked for is let go after its grace period: the hub group is
-unsubscribed, the HTTP source starts no new Exchange but keeps its last reading on screen.
+unsubscribed, the HTTP source starts no new Exchange but keeps its last reading on screen (except the radio, which drops it).
 
 ## Adding a Systemcore client
 

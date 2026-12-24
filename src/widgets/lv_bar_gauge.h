@@ -29,6 +29,9 @@ public:
 
   void set_value(double value);
 
+  // No reading: "--" and an empty bar, until the next set_value().
+  void clear();
+
   // Enables good/warning/danger banding on the bar's indicator color:
   // value >= warn_below is accent (good), [danger_below, warn_below)
   // is warning, below danger_below is danger. The indicator stays a
@@ -71,6 +74,7 @@ private:
   lv_bar_gauge_layout::Plan plan_{};
   bool has_plan_ = false;
   void update_layout();
+  void show_value_text(const char *text);
   void apply_layout(const lv_bar_gauge_layout::Plan &plan);
   static void on_size_changed(lv_event_t *event);
 
