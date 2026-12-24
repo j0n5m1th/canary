@@ -17,6 +17,7 @@
 
 #include "debug_log.h"
 #include "fake_clock.h"
+#include "identity/device_identity.h"
 #include "log_store/log_auto_capture.h"
 #include "log_store/log_export.h"
 #include "log_store/log_fetch.h"
@@ -41,6 +42,7 @@ static bool s_connected;  // the scriptable nt4_is_connected() answer
 static Topic s_save;      // /Canary/LogSave
 static Topic s_export;    // /Canary/LogExport
 static Topic s_match;     // /Canary/DevMatch
+static Topic s_own_save;  // this board's own LogSave
 static bool s_control_available;
 static bool s_fetch_running;        // what log_fetch_running() answers
 static log_fetch::Phase s_phase;    // what log_fetch_phase() answers
@@ -53,6 +55,9 @@ static int s_log_lines;
 static char s_last_log_line[160];
 
 extern "C" {
+bool nt4_subscribe_permanent(const char *) {
+  return true;
+}
 bool nt4_is_connected(void) {
   return s_connected;
 }
@@ -62,6 +67,8 @@ bool nt4_get_bool_ref(nt4_topic_ref_t *, const char *topic, bool *out) {
     t = &s_export;
   } else if (strcmp(topic, "/Canary/LogSave") == 0) {
     t = &s_save;
+  } else if (strcmp(topic, device_topic(DEVICE_TOPIC_LOG_SAVE)) == 0) {
+    t = &s_own_save;
   } else {
     return false;
   }
@@ -111,6 +118,7 @@ void setUp(void) {
   s_save = Topic{};
   s_export = Topic{};
   s_match = Topic{};
+  s_own_save = Topic{};
   s_control_available = true;
   s_fetch_running = false;
   s_phase = log_fetch::Phase::kIdle;
@@ -201,6 +209,14 @@ static void test_the_logsave_trigger_starts_a_fetch_on_a_fresh_true(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, s_clears, "a finished result is forgotten before the new fetch");
 }
 
+// Several boards on one robot: the board's own topic asks it alone, the common one asks every board.
+static void test_this_boards_own_logsave_topic_starts_a_fetch(void) {
+  arm_past_grace(s_own_save, s_starts);
+  set_topic(s_own_save, true, 1);
+  step(2500);
+  TEST_ASSERT_EQUAL_INT(1, s_starts);
+}
+
 static void test_the_logsave_trigger_does_nothing_while_a_fetch_runs(void) {
   arm_past_grace(s_save, s_starts);
   s_fetch_running = true;
@@ -216,6 +232,33 @@ static void test_the_logsave_trigger_reports_a_refused_start(void) {
   step(2500);
   TEST_ASSERT_EQUAL_INT(1, s_starts);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(s_last_log_line, "/Canary/LogSave refused"), s_last_log_line);
+}
+
+// A topic left at true is one request, not a standing one: saving again needs a fresh true.
+static void test_a_held_logsave_true_saves_once(void) {
+  arm_past_grace(s_save, s_starts);
+  set_topic(s_save, true, 1);
+  step(2500);
+  s_fetch_running = false;  // the fetch it started has ended; the topic still reads true
+  step(2500);
+  step(2500);
+  TEST_ASSERT_EQUAL_INT(1, s_starts);
+  set_topic(s_save, true, 0);
+  step(2500);
+  set_topic(s_save, true, 1);
+  step(2500);
+  TEST_ASSERT_EQUAL_INT(2, s_starts);
+}
+
+// Likewise a true that arrived while a fetch ran: it is not saved up for when that one ends.
+static void test_a_logsave_true_during_a_fetch_is_not_saved_for_later(void) {
+  arm_past_grace(s_save, s_starts);
+  s_fetch_running = true;
+  set_topic(s_save, true, 1);
+  step(2500);
+  s_fetch_running = false;
+  step(2500);
+  TEST_ASSERT_EQUAL_INT(0, s_starts);
 }
 
 // ---- the 250 ms rate limit ---------------------------------------------------------------------------
@@ -327,7 +370,10 @@ int main(void) {
   RUN_TEST(test_the_logexport_trigger_enters_on_a_fresh_true_while_unlocked);
   RUN_TEST(test_the_logexport_trigger_reports_a_marker_failure);
   RUN_TEST(test_the_logsave_trigger_starts_a_fetch_on_a_fresh_true);
+  RUN_TEST(test_this_boards_own_logsave_topic_starts_a_fetch);
   RUN_TEST(test_the_logsave_trigger_does_nothing_while_a_fetch_runs);
+  RUN_TEST(test_a_held_logsave_true_saves_once);
+  RUN_TEST(test_a_logsave_true_during_a_fetch_is_not_saved_for_later);
   RUN_TEST(test_the_logsave_trigger_reports_a_refused_start);
   RUN_TEST(test_a_poll_inside_the_250_ms_window_does_nothing);
   RUN_TEST(test_a_simulated_match_end_starts_one_fetch_after_the_settle_time);

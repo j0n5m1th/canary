@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for --radio-ip validation in systemcore_radio_forward_apply.py."""
+"""Tests for systemcore_radio_forward_apply.py: --radio-ip validation and the interfaces the rules cover."""
 
 import argparse
 import importlib.util
@@ -28,6 +28,18 @@ class RadioIpValidationTests(unittest.TestCase):
             with self.subTest(bad=bad):
                 with self.assertRaises(argparse.ArgumentTypeError):
                     apply_mod.ipv4_address(bad)
+
+
+class InterfaceTests(unittest.TestCase):
+    def test_the_rules_cover_renamed_and_unrenamed_adapters_and_the_wifi_ap(self):
+        # A board's adapter is ethadaptN once the image renames it, usbN when that rename fails.
+        self.assertEqual(set(apply_mod.DEVICE_INTERFACES), {"ethadapt+", "usb+", "wlan0"})
+        helper = apply_mod.HELPER_CONTENT.format(
+            radio_ip="10.0.0.1", chain=apply_mod.CHAIN, interfaces=" ".join(apply_mod.DEVICE_INTERFACES)
+        )
+        self.assertIn("for DEV in ethadapt+ usb+ wlan0; do", helper)
+        self.assertIn('$IPT -I FORWARD -i "$DEV" -o eth0', helper)
+        self.assertIn('$IPT -I FORWARD -i eth0 -o "$DEV"', helper)
 
 
 if __name__ == "__main__":

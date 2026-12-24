@@ -16,6 +16,16 @@ served over HTTP on port 4808) so it can be exported later. `src/log_store/` imp
   of it (768 B), and a download whose head reaches 768 bytes (`HeadCollector::kHeadMax`) without
   its blank line fails at once as a bad response. The automatic save has been tested only
   with simulated matches, not at a real field.
+- **Turns** (`log_turn.cpp`): the Systemcore's bundle service holds one job. A second request queues,
+  and when it starts the first job is deleted, a download in progress included (seen on a Systemcore;
+  a queued request that asked for a robot log was instead dropped itself). So one Canary saves at a
+  time. A fetch waits in `Phase::kTurn`: the board publishes `Status/SaveWaiting`, listens for the
+  topic names under `/Canary/Devices/`, and after 3 s goes when no other board has `Status/Saving`
+  and no lower device ID is waiting. It then holds `Status/Saving` as well until the
+  fetch ends. The server removes
+  a vanished board's topics, so nothing stays stuck; after 25 minutes of waiting the fetch fails.
+  Every fetch waits the 3 s, a lone board's too. Anything else using the service (its web page, an
+  older Canary firmware) takes no turns and can still cancel a save, or be cancelled by one.
 - **Triggers** (`log_triggers.cpp`, policy in `log_auto_capture.h`): what starts a fetch other than
   the menu row. It polls once before `log_fetch_poll()` (`app_loop_ui_step()`), every 250 ms, and
   calls `log_fetch_start()` and `log_export_enter()` as the System menu does, so `log_fetch.cpp`

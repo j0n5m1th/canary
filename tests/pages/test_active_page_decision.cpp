@@ -45,6 +45,7 @@ const char *decide(const ActivePageInputs &in) {
 }  // namespace
 
 void setUp() {
+  swipe_tiers_set_excluded(0);
   std::memset(&g_memory, 0, sizeof(g_memory));
   swipe_tiers_set(kSwipeTierBuiltin, kBuiltin, 4);
   swipe_tiers_set(kSwipeTierCustom, nullptr, 0);
@@ -70,6 +71,20 @@ static void test_a_connect_goes_to_the_requested_page_when_it_exists(void) {
   ActivePageInputs in = inputs("Connecting", "FMS");
   in.just_connected = true;
   TEST_ASSERT_TRUE(eq(decide(in), "FMS"));
+}
+
+// An excluded default page is stepped past wherever "the default page" is meant.
+// BEHAVIOR: PAGE-056
+static void test_an_excluded_default_page_is_stepped_past(void) {
+  swipe_tiers_set_excluded(swipe_tiers_exclusion_bit("Pre-Match"));
+  ActivePageInputs in = inputs("Connecting", nullptr);
+  in.just_connected = true;
+  TEST_ASSERT_TRUE(eq(decide(in), "FMS"));
+  in.requested = "Pre-Match";
+  TEST_ASSERT_TRUE(eq(decide(in), "FMS"));
+  const ActivePageLeaveCandidates out = active_page_leave_candidates(true, "", nullptr);
+  TEST_ASSERT_TRUE(eq(out.keys[0], "FMS"));
+  TEST_ASSERT_TRUE(eq(active_page_vanished_fallback(kSwipeTierCustom, "gone"), "FMS"));
 }
 
 // BEHAVIOR: PAGE-006
@@ -261,5 +276,6 @@ int main(void) {
   RUN_TEST(test_a_vanished_page_gives_way_to_its_tiers_first_swipe_target);
   RUN_TEST(test_a_vanished_page_in_an_empty_tier_gives_way_to_the_default_page);
   RUN_TEST(test_only_the_diagnostics_key_is_held);
+  RUN_TEST(test_an_excluded_default_page_is_stepped_past);
   return UNITY_END();
 }

@@ -11,7 +11,7 @@ need what they do not:
 
 - **Publishing test data to the Board.** The plugin's `nt4` server is read-only unless the user
   opts in to writes with an allowlist; this script publishes with no setup.
-- **Canary's types.** `json` (`/Canary/Pages/<key>`, `/Canary/Status/*`), `string[]`, and
+- **Canary's types.** `json` (`/Canary/Pages/<key>`, `/Canary/Devices/<ID>/Status/*`), `string[]`, and
   `struct:ControlWord` and `struct:Pose2d` decoded into named fields.
 - **A publisher held open** for a set time (`--hold`, `--forever`).
 
@@ -37,7 +37,7 @@ The usual case is a WPILib robot program in simulation on this dev machine (star
 python scripts/nt4-client.py --host 127.0.0.1 --port 5810 list
 ```
 
-With the Board plugged into this computer, `127.0.0.1` from here and `192.168.7.2` from the Board
+With the Board plugged into this computer, `127.0.0.1` from here and the computer's address on the Board's USB link from the Board
 are two routes to that same simulation (the address table is in `docs/architecture.md`). Against a
 real robot, use the robot's address; a Systemcore's NT4 server binds `0.0.0.0`, so `172.30.0.1`
 works from your machine even when the Board reaches it on another interface (see
@@ -46,7 +46,7 @@ works from your machine even when the Board reaches it on another interface (see
 ## Subcommands
 
 Every subcommand takes `--host` (required), `--port` (default 5810) and `--identity` (default
-`canary-nt4-client`, so it shows apart from the Board's `canary` in a client list).
+`canary-nt4-client`, so it shows apart from each Board's `canary-<ID>` in a client list).
 
 | Command | Purpose |
 |---|---|
@@ -63,7 +63,7 @@ know a topic's exact name and type.
 python scripts/nt4-client.py --host 127.0.0.1 list --duration 5
 python scripts/nt4-client.py --host 127.0.0.1 set /DriverStation/IsRedAlliance true --type boolean --hold 30
 python scripts/nt4-client.py --host 127.0.0.1 get /DriverStation/IsRedAlliance --type boolean
-python scripts/nt4-client.py --host 127.0.0.1 watch /Canary/Status/DebugLog --duration 15
+python scripts/nt4-client.py --host 127.0.0.1 watch /Canary/Devices/<ID>/Status/DebugLog --duration 15
 python scripts/nt4-client.py --host 127.0.0.1 watch /DriveState --duration 10
 ```
 
@@ -93,8 +93,8 @@ python scripts/nt4-client.py --host 127.0.0.1 watch /DriveState --duration 30 --
 | `double` | a number, `3.14` | double topics |
 | `int` | an integer, `42` | int topics |
 | `string` | any string | string topics |
-| `string[]` | a JSON array (`'["a","b"]'`) or a comma-separated list | `string[]` topics (`/Canary/Status/PageKeys`) |
-| `json` | any string | NT4 type `json` (`/Canary/Pages/<key>`, `/Canary/Status/Info`, `/Canary/Status/Pages`); `get`/`set` need the type to match |
+| `string[]` | a JSON array (`'["a","b"]'`) or a comma-separated list | `string[]` topics (`/Canary/Devices/<ID>/Status/PageKeys`) |
+| `json` | any string | NT4 type `json` (`/Canary/Pages/<key>`, `/Canary/Devices/<ID>/Status/Info` and `Pages`); `get`/`set` need the type to match |
 | `raw` | hex, `0a1b2c3d` | everything else, including WPILib `struct:` topics, given and printed as hex |
 
 `get`, `watch` and `list` also decode `struct:ControlWord` and `struct:Pose2d` (picked by the

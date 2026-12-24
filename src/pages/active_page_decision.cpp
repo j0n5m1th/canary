@@ -18,8 +18,9 @@ const char *active_page_decide(ActivePageMemory &memory, const ActivePageInputs 
     return PAGE_KEY_CONNECTING;
   }
   if (inputs.just_connected) {
-    return requested != nullptr && swipe_tiers_find(requested) != nullptr ? requested
-                                                                          : PAGE_KEY_DEFAULT;
+    return requested != nullptr && swipe_tiers_find(requested) != nullptr
+               ? requested
+               : swipe_tiers_default_key();
   }
   if (requested == nullptr || std::strcmp(requested, inputs.active_key) == 0) {
     return nullptr;
@@ -58,7 +59,7 @@ ActivePageLeaveCandidates active_page_leave_candidates(bool connected, const cha
       add(return_key);
     }
     add(requested);
-    add(PAGE_KEY_DEFAULT);
+    add(swipe_tiers_default_key());
   }
   add(PAGE_KEY_CONNECTING);
   return out;
@@ -67,7 +68,7 @@ ActivePageLeaveCandidates active_page_leave_candidates(bool connected, const cha
 const char *active_page_vanished_fallback(size_t tier, const char *vanished_key) {
   const char *fallback = swipe_tiers_first_key(tier);
   if (fallback == nullptr) {
-    fallback = PAGE_KEY_DEFAULT;
+    fallback = swipe_tiers_default_key();
   }
   debug_log_linef("[PageManager] active page '%s' vanished, showing '%s' until it is back\n",
                   vanished_key, fallback);

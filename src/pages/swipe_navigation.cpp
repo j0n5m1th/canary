@@ -1,10 +1,8 @@
 #include "pages/swipe_navigation.h"
 
-#include <cstring>
-
 #include "cstr_copy.h"
-#include "nt4/networktables_ws.h"
 #include "pages/page_manager.h"
+#include "pages/page_request.h"
 #include "pages/swipe_tiers.h"
 
 // What a swipe leaves behind: the page it requested (the navigation position a second swipe steps
@@ -35,14 +33,7 @@ const char *page_manager_navigation_key() {
 }
 
 void page_manager_request_page(const char *key, page_transition::Direction direction) {
-  nt4_set_active_page(key);
-  // The send can fail (no value mirrored locally): then no request is outstanding, the page will
-  // not move, and the next swipe must step from the page on screen, not from this one.
-  char mirrored[PAGE_KEY_BUFFER_SIZE];
-  if (!nt4_get_string(PAGE_MANAGER_ACTIVE_PAGE_TOPIC, mirrored, sizeof(mirrored)) ||
-      std::strcmp(mirrored, key) != 0) {
-    return;
-  }
+  page_request_swipe(key);
   s_pending_slide = direction;
   s_pending_slide_ms = lv_tick_get();
   cstr_copy(s_requested_key, sizeof(s_requested_key), key);

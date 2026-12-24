@@ -11,8 +11,8 @@
 
 // Starts a fetch against the Systemcore the Alerts client is pointed at. kOk once it is running;
 // otherwise the reason it cannot start, returned by the call itself: no address, one already running, a
-// camera view up, the robot enabled, the store off, or the service did not answer when the first request
-// went out. log_fetch_failure() keeps reporting the failure of a fetch that ran and ended, for the menu's
+// camera view up, the robot enabled or the store off. It first waits for this Canary's turn
+// (log_turn.h, Phase::kTurn), so a service that does not answer shows up as a later failure. log_fetch_failure() keeps reporting the failure of a fetch that ran and ended, for the menu's
 // poll of the running one (with log_fetch_phase()/percent()).
 log_fetch::Failure log_fetch_start();
 

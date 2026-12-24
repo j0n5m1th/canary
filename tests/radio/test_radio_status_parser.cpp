@@ -193,6 +193,19 @@ static void test_truncated_body_is_incomplete(void) {
 }
 
 // BEHAVIOR: RADIO-PARSE-012
+// A body cut off inside a literal, with other bytes after it: the parser must judge only the len
+// bytes it was given. It used to compare all five characters of "false" when four were left.
+static void test_a_body_cut_inside_a_literal_is_incomplete_and_reads_no_further(void) {
+  radio_status_t st;
+  const char *const bodies[] = {"{\"d\":tru", "{\"d\":fals", "{\"d\":nul"};
+  for (const char *body : bodies) {
+    char buffer[32];
+    snprintf(buffer, sizeof(buffer), "%sXXXXXX", body);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(RADIO_STATUS_PARSE_INCOMPLETE,
+                                  radio_status_parse(buffer, strlen(body), &st), body);
+  }
+}
+
 static void test_truncated_mid_object_is_incomplete(void) {
   radio_status_t st;
   const char body[] = "{\"status\":\"ACTIVE\",\"networkStatus24\":{\"ssid\":\"abc";
@@ -406,6 +419,7 @@ int main(void) {
   RUN_TEST(test_wrong_typed_field_inside_band);
   RUN_TEST(test_truncated_body_is_incomplete);
   RUN_TEST(test_truncated_mid_object_is_incomplete);
+  RUN_TEST(test_a_body_cut_inside_a_literal_is_incomplete_and_reads_no_further);
   RUN_TEST(test_a_truncated_object_with_complete_leading_fields_is_usable);
   RUN_TEST(test_a_truncated_object_before_the_status_is_not_usable);
   RUN_TEST(test_malformed_is_error);

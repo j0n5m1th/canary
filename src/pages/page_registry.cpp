@@ -30,7 +30,7 @@ namespace {
 const WidgetDescriptor kDiagnosticsWidgets[] = {
     {nullptr, "Firmware", WidgetType::kLocalKeyValue, 0, 0, 5, 1, diagnostics_provide_firmware_version, nullptr, 0.0, 100.0, nullptr, /*wrap_value=*/true, /*compact_text=*/true},
     {nullptr, "Uptime", WidgetType::kLocalKeyValue, 0, 1, 5, 1, diagnostics_provide_uptime, nullptr, 0.0, 100.0, nullptr, /*wrap_value=*/true, /*compact_text=*/true},
-    {nullptr, "RP USB IP", WidgetType::kLocalKeyValue, 0, 2, 6, 1, diagnostics_provide_usb_ip, nullptr, 0.0, 100.0, nullptr, /*wrap_value=*/true, /*compact_text=*/true},
+    {nullptr, "ID / USB IP", WidgetType::kLocalKeyValue, 0, 2, 6, 1, diagnostics_provide_usb_ip, nullptr, 0.0, 100.0, nullptr, /*wrap_value=*/true, /*compact_text=*/true},
     {nullptr, "NT4 Status", WidgetType::kLocalKeyValue, 0, 3, 6, 1, diagnostics_provide_nt4_status, nullptr, 0.0, 100.0, nullptr, /*wrap_value=*/true, /*compact_text=*/true},
     {nullptr, "NT4 Diagnostics", WidgetType::kLocalKeyValue, 0, 4, 6, 1, diagnostics_provide_nt4_diagnostics, nullptr, 0.0, 100.0, nullptr, /*wrap_value=*/true, /*compact_text=*/true},
     {nullptr, "Network", WidgetType::kLocalKeyValue, 0, 5, 6, 1, diagnostics_provide_network_diag, nullptr, 0.0, 100.0, nullptr, /*wrap_value=*/true, /*compact_text=*/true},

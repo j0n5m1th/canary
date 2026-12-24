@@ -174,6 +174,13 @@ class HostCheckTest(unittest.TestCase):
         self.assertNotIn("powershell.exe", [c[0] for c in calls])
         self.assertIn("Pinging 192.168.7.1", printed)
 
+    def test_each_board_is_the_first_address_of_its_own_29(self):
+        ip_out = "enx0a UP 172.28.5.10/29\nenx0b UP 172.29.200.250/29\n"
+        code, calls, _ = self.run_main("Linux", {"ip": ip_out, "ping": "64 bytes from x\n"})
+        self.assertEqual(code, 0)
+        self.assertIn(["ping", "-c", "2", "172.28.5.9"], calls)
+        self.assertIn(["ping", "-c", "2", "172.29.200.249"], calls)
+
     def test_linux_without_adapter_exits_1(self):
         code, _, printed = self.run_main("Linux", {"ip": "lo UNKNOWN 127.0.0.1/8\n"})
         self.assertEqual(code, 1)

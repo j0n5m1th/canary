@@ -15,10 +15,10 @@ extern "C" {
 
 // Budget, counted in distinct topic names (a name shared by several
 // holders costs one slot -- see nt4_subscriptions_add()):
-//   3 permanent: one shared prefix for /Canary/ (covers Pages, BootselMode,
-//     ActivePage and the other /Canary/ inputs; see NT4_CANARY_PREFIX_TOPIC
-//     in src/nt4/nt4_topic_names.h, subscribed by bootsel_trigger.cpp,
-//     page_manager.cpp, accent_color_feed.cpp and render_orientation_feed.cpp), the camera
+//   12 permanent: the common /Canary/ inputs one by one (ActivePage,
+//     ExcludedPages, AccentColor, RenderOrientation, Pages/, and in
+//     development builds BootselMode, LogSave, LogExport, DevMatch), this Board's own
+//     /Canary/Devices/<id>/ prefix (identity/device_identity.h), the camera
 //     discovery prefix ("/CameraPublisher", src/camera/camera_pages.h), and
 //     the robot's ControlWord ("/DriverStation/ControlWord",
 //     src/robot_contact/robot_contact.cpp, which the screen policy and the lock read;
@@ -29,14 +29,14 @@ extern "C" {
 //   + 2 spare.
 // A Selectable takes 1 of the page's slots (a prefix subscription to
 // "<base>/"), so four selectables fit by layout.
-// = 14 (3 + 9 + 2). Raising PAGE_MAX_WIDGETS or adding another permanent subscription
+// = 23 (12 + 9 + 2). Raising PAGE_MAX_WIDGETS or adding another permanent subscription
 // (e.g. a future SmartDashboard/ Limelight-discovery prefix) needs this raised to match -- otherwise the page on screen
 // can fail to subscribe one of its own widgets.
-#define NT4_MAX_SUBSCRIPTIONS 14
+#define NT4_MAX_SUBSCRIPTIONS 23
 // The set is sent to the server as two subscriptions, so that a page change
 // (which rewrites the page's names) does not also re-send the permanent ones:
 // re-sending a subscription makes ntcore send the current value of every topic
-// it matches again, and the permanent /Canary/ prefix matches every page
+// it matches again, and the permanent page prefixes match every page
 // definition (up to 8 pages, each up to 8 KB) and the board's own topics.
 //   NT4_MAIN_SUBUID: the permanent names (nt4_subscriptions_add_permanent()),
 //     sent once per connection and again only if that set changes.
@@ -72,7 +72,7 @@ size_t nt4_subscriptions_count(void);
 bool nt4_subscriptions_add(const char *topic);
 
 // Same as nt4_subscriptions_add(), for a holder that never lets go (the
-// /Canary/ prefix, camera discovery, the ControlWord): the name moves to the
+// /Canary/ inputs, camera discovery, the ControlWord): the name moves to the
 // permanent class (NT4_MAIN_SUBUID) for as long as it stays in the set, even
 // if page holders share it.
 bool nt4_subscriptions_add_permanent(const char *topic);

@@ -144,28 +144,20 @@ static int json_number(cur_t *c, double *out) {
 }
 
 static int json_bool(cur_t *c, bool *out) {
-  if ((size_t)(c->end - c->p) < 4) {
-    // Could still be "true"/"false" if the buffer just ends -- check the
-    // prefix we do have, and only call it incomplete if it's consistent.
-    const size_t left = (size_t)(c->end - c->p);
-    if (strncmp(c->p, "true", left) == 0 || strncmp(c->p, "false", left) == 0) {
-      return J_INCOMPLETE;
-    }
-    return J_ERROR;
-  }
-  if (strncmp(c->p, "true", 4) == 0) {
-    c->p += 4;
+  // Never compare past c->end: each literal is matched whole only when all of it is there.
+  const size_t left = (size_t)(c->end - c->p);
+  const bool is_true = left >= 4 && strncmp(c->p, "true", 4) == 0;
+  if (is_true || (left >= 5 && strncmp(c->p, "false", 5) == 0)) {
+    c->p += is_true ? 4 : 5;
     if (out != NULL) {
-      *out = true;
+      *out = is_true;
     }
     return J_OK;
   }
-  if (strncmp(c->p, "false", 5) == 0) {
-    c->p += 5;
-    if (out != NULL) {
-      *out = false;
-    }
-    return J_OK;
+  // The buffer may just end inside one: incomplete only if what there is agrees with it.
+  if ((left < 4 && strncmp(c->p, "true", left) == 0) ||
+      (left < 5 && strncmp(c->p, "false", left) == 0)) {
+    return J_INCOMPLETE;
   }
   return J_ERROR;
 }

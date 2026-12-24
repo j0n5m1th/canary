@@ -32,6 +32,9 @@ constexpr uint32_t kGenerateTimeoutMs = 90000;  // from the generate request to 
 constexpr uint32_t kDownloadStallMs = 10000;    // no bytes for this long
 constexpr uint32_t kDownloadTotalMs = 20 * 60 * 1000;
 constexpr uint32_t kFailureShowMs = 3000;
+// Longer than the longest save ahead of this one should take (a download alone may run
+// kDownloadTotalMs).
+constexpr uint32_t kTurnTimeoutMs = 25 * 60 * 1000;
 
 // ---- the write budget -----------------------------------------------------------------------------
 
@@ -343,10 +346,12 @@ enum class Failure : uint8_t {
   kRobotEnabled,    // the robot was enabled: nothing is asked of the Systemcore then
   kCameraActive,    // a camera view is up (it owns core 1 and the panel)
   kAlreadyRunning,  // a fetch is already running (only ever returned by a start, never recorded)
+  kOtherSaving,     // another Canary's save never ended (log_turn.h)
 };
 
 enum class Phase : uint8_t {
   kIdle,
+  kTurn,         // waiting for another Canary to finish saving (log_turn.h)
   kGenerating,   // POST /generate
   kWaiting,      // polling /status
   kPreparing,    // erasing the flash the bundle will go into
@@ -379,6 +384,8 @@ inline const char *failure_text(Failure f) {
       return "The Systemcore took too long";
     case Failure::kRobotEnabled:
       return "The robot was enabled";
+    case Failure::kOtherSaving:
+      return "Another Canary is saving";
     case Failure::kCameraActive:
       return "Close the camera view first";
     case Failure::kAlreadyRunning:
@@ -393,6 +400,21 @@ class Session {
 public:
   void begin(uint32_t now_ms) {
     *this = Session();
+    phase_ = Phase::kGenerating;
+    started_ms_ = now_ms;
+    phase_ms_ = now_ms;
+  }
+
+  // Held back until it is this Board's turn: nothing has been asked of the Systemcore yet.
+  void wait_turn() {
+    if (phase_ == Phase::kGenerating)
+      phase_ = Phase::kTurn;
+  }
+
+  // The turn came; the generate request goes out, and its time limit starts here.
+  void on_turn(uint32_t now_ms) {
+    if (phase_ != Phase::kTurn)
+      return;
     phase_ = Phase::kGenerating;
     started_ms_ = now_ms;
     phase_ms_ = now_ms;
@@ -468,6 +490,10 @@ public:
   // Once per poll: timeouts. A status poll is due when status_due() is true.
   void tick(uint32_t now_ms) {
     switch (phase_) {
+      case Phase::kTurn:
+        if (now_ms - started_ms_ >= kTurnTimeoutMs)
+          fail(Failure::kOtherSaving, now_ms);
+        break;
       case Phase::kGenerating:
       case Phase::kWaiting:
         if (now_ms - started_ms_ >= kGenerateTimeoutMs)

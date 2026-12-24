@@ -6,6 +6,8 @@
 
 #include "accent/accent_color_feed.h"
 
+#include "identity/device_identity.h"
+
 #include <cstring>
 
 #include "nt4/networktables_ws.h"
@@ -28,6 +30,7 @@ void accent_color_apply(uint32_t rgb) {
 void setUp() {
   fake_nt4_set_status("Connected");
   fake_nt4_clear_string(NT4_ACCENT_COLOR_TOPIC);
+  fake_nt4_clear_string(device_topic(DEVICE_TOPIC_ACCENT_COLOR));
   g_apply_count = 0;
   g_last_rgb = 0;
   accent_color_feed_reset_for_test();
@@ -119,6 +122,24 @@ static void test_an_empty_string_reverts_to_default(void) {
   TEST_ASSERT_EQUAL_HEX32(accent_color::kDefaultBase, g_last_rgb);
 }
 
+// Several boards: this one's own color beats the common one, until it is cleared.
+// BEHAVIOR: MULTI-003
+static void test_this_boards_own_color_beats_the_common_one_until_cleared(void) {
+  const char *own = device_topic(DEVICE_TOPIC_ACCENT_COLOR);
+  fake_nt4_set_string(NT4_ACCENT_COLOR_TOPIC, "#ff0000");
+  accent_color_feed_poll();
+  fake_nt4_set_string(own, "#0000ff");
+  accent_color_feed_poll();
+  TEST_ASSERT_EQUAL_HEX32(0x0000ff, g_last_rgb);
+  const int applied = g_apply_count;
+  fake_nt4_set_string(NT4_ACCENT_COLOR_TOPIC, "#00ff00");  // a later common write changes nothing
+  accent_color_feed_poll();
+  TEST_ASSERT_EQUAL_INT(applied, g_apply_count);
+  fake_nt4_set_string(own, "");
+  accent_color_feed_poll();
+  TEST_ASSERT_EQUAL_HEX32(0x00ff00, g_last_rgb);
+}
+
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_no_topic_published_stays_default);
@@ -130,5 +151,6 @@ int main(void) {
   RUN_TEST(test_clearing_the_topic_reverts_to_default);
   RUN_TEST(test_a_default_color_when_already_default_does_not_reapply);
   RUN_TEST(test_an_empty_string_reverts_to_default);
+  RUN_TEST(test_this_boards_own_color_beats_the_common_one_until_cleared);
   return UNITY_END();
 }

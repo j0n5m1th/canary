@@ -55,6 +55,18 @@ canary_add_test(test_custom_page_replacement
                 SOURCES test_custom_page_replacement.cpp ${PAGES}/page_loader.cpp ${PAGES}/page_def_json.c
                 ${SRC}/nt4_widgets/nt4_swerve_chassis.cpp
                 LIBS canary_pages_drive INCLUDES ${PAGES} MSVC_DISABLE 4996 4244 TIMEOUT 60)
+# The common and per-board page requests, on the real page manager and topic table.
+canary_add_test(test_page_requests SOURCES test_page_requests.cpp
+                ${SRC}/nt4_widgets/nt4_swerve_chassis.cpp
+                LIBS canary_pages_drive INCLUDES ${PAGES} MSVC_DISABLE 4996 4244 TIMEOUT 60)
+# /Canary/ExcludedPages through the real decoder, topic table, feed and page manager.
+canary_add_test(test_excluded_pages
+                SOURCES test_excluded_pages.cpp ${PAGES}/excluded_pages_feed.cpp
+                ${PAGES}/page_loader.cpp ${PAGES}/page_def_json.c ${PAGES}/nt4_status_topics.cpp
+                ${SRC}/firmware_version.c ${SRC}/nt4_widgets/nt4_swerve_chassis.cpp
+                LIBS canary_pages_drive INCLUDES ${PAGES} MSVC_DISABLE 4996 4244 TIMEOUT 60
+                DEFINES CANARY_RELEASE=0 CANARY_FIRMWARE_VERSION="1.2.3" CANARY_GIT_SHA="abc1234"
+                CANARY_RELEASE_EPOCH=7u)
 canary_add_test(test_camera_pages
                 SOURCES test_camera_pages.cpp fake_nt4_topic_table.cpp ${SRC}/camera/camera_pages.cpp
                 ${PAGES}/swipe_tiers.cpp

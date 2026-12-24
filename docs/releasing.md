@@ -29,6 +29,7 @@ program over NT4), so a firmware update never has settings to migrate or lose.
   - [Repository configuration](#repository-configuration)
   - [The first release in a repository](#the-first-release-in-a-repository)
   - [Hosting the site (Cloudflare Workers static assets)](#hosting-the-site-cloudflare-workers-static-assets)
+  - [Telemetry](#telemetry)
   - [Hotfix, rollback, release candidates](#hotfix-rollback-release-candidates)
   - [Key compromise and rotation](#key-compromise-and-rotation)
   - [What CI cannot do](#what-ci-cannot-do)
@@ -409,8 +410,41 @@ closed, but it is still a broken update for the user.
    account can point the hostname elsewhere; protect them as you protect the Cloudflare account.
 4. **Hosting is a third party** (it sees visitor IP addresses and request logs). The site is plain
    static files with no runtime dependencies and a pinned wrangler, so moving it is easy. Keep the
-   revalidation headers in `_headers` (see "Cache model"). If a Worker script is ever added, put it
-   in its own Worker and review it separately; this site stays script-free.
+   revalidation headers in `_headers` (see "Cache model"). A Worker script goes
+   in its own Worker and is reviewed separately, as [telemetry](#telemetry) is; this site stays script-free.
+
+### Telemetry
+
+The hosted site anonymously counts firmware flashes and page JSON downloads from the builder. A
+separate Worker, `canary-telemetry` (`site/telemetry/`), records them in a Cloudflare D1 database. It
+owns only `canary.jon-smith.dev/api/*`; every other address stays with the site's script-free Worker.
+What is recorded, for visitors: [the privacy page](../site/src/content/docs/privacy.md).
+
+The owner sets it up once, from `site/`, after `npx wrangler@4.141.0 login`:
+
+1. `npm run telemetry -- create` makes the database and prints its `database_id`. Put that in
+   `site/telemetry/wrangler.toml` and commit it (it is not a secret).
+2. `npm run telemetry -- migrate` creates the table.
+3. `npm run telemetry -- deploy` deploys the Worker. Do this before the site release that sends events.
+
+The release workflow does not deploy this Worker. After a change to `site/telemetry/` or
+`site/src/lib/telemetry/events.ts`, run `migrate` (if there is a new migration) and `deploy` again.
+Agents run neither, nor `create`.
+
+Reports are read with the same login; no web address serves them:
+
+```bash
+npm run telemetry -- summary                                    # flashes, successful, failed, page downloads
+npm run telemetry -- days --from 2027-01-01 --to 2027-04-30     # dates are local, and --to includes the day
+npm run telemetry -- outcomes --from 2027-03-05T08:00 --csv outcomes.csv
+npm run telemetry                                               # lists every report
+```
+
+- **Flashes are counted, not boards.** Flashing one board twice counts twice. Only flashes from the
+  hosted flasher count: not `flash-bootsel.py`, a UF2 copy, or a local preview of the site.
+- **Downloads are counted per click.** *Download <key>.json* and *Save all pages* each count once;
+  copying the JSON does not.
+- **The counts are self-reported.** A script can forge a request, so read them as estimates.
 
 ### Hotfix, rollback, release candidates
 

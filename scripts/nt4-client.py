@@ -29,11 +29,11 @@ widgets to, e.g. /DriverStation/IsRedAlliance, /DriverStation/ControlWord,
 `set` on a brand-new name just publishes it.
 
 Examples:
-  python scripts/nt4-client.py --host 192.168.7.2 list
-  python scripts/nt4-client.py --host 192.168.7.2 get /DriverStation/IsRedAlliance --type boolean
-  python scripts/nt4-client.py --host 192.168.7.2 set /DriverStation/IsRedAlliance true --type boolean
-  python scripts/nt4-client.py --host 192.168.7.2 get /DriverStation/ControlWord --type raw
-  python scripts/nt4-client.py --host 192.168.7.2 watch /DriveState/Pose --duration 10
+  python scripts/nt4-client.py --host 127.0.0.1 list
+  python scripts/nt4-client.py --host 127.0.0.1 get /DriverStation/IsRedAlliance --type boolean
+  python scripts/nt4-client.py --host 127.0.0.1 set /DriverStation/IsRedAlliance true --type boolean
+  python scripts/nt4-client.py --host 127.0.0.1 get /DriverStation/ControlWord --type raw
+  python scripts/nt4-client.py --host 127.0.0.1 watch /DriveState/Pose --duration 10
 """
 
 import argparse

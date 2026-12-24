@@ -17,6 +17,7 @@
 #include "drive/nt4_server_sim.h"
 #include "drivers/amoled164/ft3168_touch.h"
 #include "fake_nt4_real_table.h"
+#include "pages/page_request.h"
 #include "nt4/networktables_ws.h"
 #include "nt4/nt4_announce.h"
 #include "nt4/nt4_clock_sync.h"
@@ -154,6 +155,9 @@ void boot_trace_mark(const char *) {}
 
 // ---- the world ----------------------------------------------------------------------------------------
 
+// A sim board is one board; what it serves on the wire is test_nt4_solo's and test_nt4_ws_tx's.
+extern "C" void nt4_solo_poll(uint32_t) {}
+
 namespace sim {
 
 void boot() {
@@ -236,10 +240,6 @@ void disconnect() {
   drive_fake_set_connected(false);
 }
 
-void robot_selects_page(const char *key) {
-  nt4_set_active_page(key);
-}
-
 static uint32_t announce(const std::string &name, const char *type) {
   const uint32_t id = g_next_topic_id++;
   char text[512];
@@ -261,6 +261,16 @@ static uint64_t stamp() {
   return g_drive_clock_us + drive::kServerOffsetUs;
 }
 
+// The common ActivePage, as a robot program writes it: through the real announce parser and frame
+// decoder.
+void robot_selects_page(const char *key) {
+  const uint32_t id = announce(NT4_ACTIVE_PAGE_TOPIC, "string");
+  drive::Bytes frame;
+  drive::put_record_head(frame, id, stamp(), drive::kTypeString);
+  drive::put_str(frame, key);
+  deliver(frame);
+}
+
 void robot_publishes_page(const char *key, const std::string &json) {
   const uint32_t id = announce(std::string(PAGE_LOADER_TOPIC_PREFIX) + key, "json");
   drive::Bytes frame;
@@ -271,6 +281,20 @@ void robot_publishes_page(const char *key, const std::string &json) {
     frame.push_back(static_cast<uint8_t>((json.size() >> shift) & 0xFF));
   }
   frame.insert(frame.end(), json.begin(), json.end());
+  deliver(frame);
+}
+
+void robot_excludes_pages(const std::vector<std::string> &keys) {
+  static uint32_t id = 0;
+  if (id == 0) {
+    id = announce(NT4_EXCLUDED_PAGES_TOPIC, "string[]");
+  }
+  drive::Bytes frame;
+  drive::put_record_head(frame, id, stamp(), drive::kTypeStringArray);
+  frame.push_back(static_cast<uint8_t>(0x90 | keys.size()));  // fixarray
+  for (const std::string &key : keys) {
+    drive::put_str(frame, key.c_str());
+  }
   deliver(frame);
 }
 
@@ -319,7 +343,8 @@ const char *active_page() {
 
 std::string requested_page() {
   char value[64] = {};
-  nt4_get_string(NT4_ACTIVE_PAGE_TOPIC, value, sizeof(value));
+  PageRequestRefs refs = {};
+  page_request_get(refs, value, sizeof(value));
   return value;
 }
 

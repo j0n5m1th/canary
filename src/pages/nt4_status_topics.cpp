@@ -1,7 +1,7 @@
-// The values of the /Canary/Status/* topics (nt4/nt4_status_topics.h's nt4_status_topic_t),
-// produced on demand when the publish path asks, so no copy of any of them is kept.
-// Lives in pages/ because they read page state; the enum and hook declarations stay
-// in nt4/ as the protocol-side contract.
+// The values of the /Canary/Devices/<id>/Status/* topics (nt4/nt4_status_topics.h's
+// nt4_status_topic_t), produced on demand when the publish path asks, so no copy of any of them is
+// kept. Lives in pages/ because they read page state; the enum and hook declarations stay in nt4/ as
+// the protocol-side contract.
 // Flash-resident (not in ld/default_text_excludes.incl): it runs only when one of
 // them changes and once per connection.
 
@@ -10,6 +10,7 @@
 
 #include "board/board_info.h"
 #include "firmware_version.h"
+#include "identity/device_identity.h"
 #include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_msgpack.h"
 #include "nt4/nt4_publish.h"
@@ -20,7 +21,7 @@
 
 // The board API version a client can check before publishing pages (a new major
 // shape of the topics this board reads or writes bumps it).
-#define BOARD_API_VERSION 1
+#define BOARD_API_VERSION 2
 
 namespace {
 
@@ -48,11 +49,12 @@ size_t write_formatted_string(uint8_t *out, size_t cap, uint8_t *nt4_type, Forma
 size_t format_info(char *out, size_t cap) {
   const int n =
       snprintf(out, cap,
-               "{\"firmware\":\"%s\",\"git\":\"%s\",\"build\":\"%s\",\"api\":%d,\"pageSchema\":%d,"
+               "{\"id\":\"%s\",\"firmware\":\"%s\",\"git\":\"%s\",\"build\":\"%s\",\"api\":%d,"
+               "\"pageSchema\":%d,"
                "\"board\":\"%s\",\"limits\":{\"customPages\":%d,\"widgets\":%d,\"grid\":%d,"
                "\"pageBytes\":%d,\"key\":%d,\"topic\":%d,\"label\":%d,\"unit\":%d}}",
-               firmware_version(), firmware_git_sha(), firmware_build_kind(), BOARD_API_VERSION,
-               PAGE_DEF_VERSION, canary_board_info().id, PAGE_LOADER_MAX_PAGES,
+               device_id(), firmware_version(), firmware_git_sha(), firmware_build_kind(),
+               BOARD_API_VERSION, PAGE_DEF_VERSION, canary_board_info().id, PAGE_LOADER_MAX_PAGES,
                PAGE_DEF_MAX_WIDGETS, PAGE_DEF_GRID_MAX, PAGE_DEF_MAX_BYTES, PAGE_DEF_KEY_MAX,
                PAGE_DEF_TOPIC_MAX, PAGE_DEF_LABEL_MAX, PAGE_DEF_UNIT_MAX);
   return n > 0 && static_cast<size_t>(n) < cap ? static_cast<size_t>(n) : 0;
@@ -75,7 +77,7 @@ size_t write_page_keys(uint8_t *out, size_t cap, uint8_t *nt4_type) {
     size_t n = 0;
     const PageDescriptor *pages = swipe_tiers_pages(tier, &n);
     for (size_t i = 0; i < n; ++i) {
-      if (pages[i].hidden) {
+      if (!swipe_tiers_is_target(tier, i)) {
         continue;
       }
       const size_t len =

@@ -50,7 +50,7 @@ One case per layer, so a name tells you what kind of file you are looking at:
 
 ## Mapping onto the LVKeyValue dashboard
 
-The dashboard is a column of key/value rows (`RP USB IP`, `NT4 Status`,
+The dashboard is a column of key/value rows (`ID / USB IP`, `NT4 Status`,
 `IsRedAlliance`, etc.) — the closest analog on the site is a
 sidebar nav list, where the label is quieter than the active/highlighted
 value. That suggests:

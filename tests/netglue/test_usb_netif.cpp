@@ -10,7 +10,7 @@
 //
 // The unit keeps everything in file statics (rings, rotation), so this executable has its own copy.
 // Every case leaves both rings empty (tud_network_init_cb() in tearDown), except the rotation case
-// which is last in main(): it ends with the rotation locked, and nothing can unlock it.
+// which is last in main(): it ends with the rotation in a state the other cases do not expect.
 //
 // Not covered: the empty-frame and transmit-drop counters (they are never read or printed; the
 // observable parts are the return values and the trace lines). debug_log_udp.cpp: test_debug_log_udp.
@@ -23,6 +23,7 @@
 #include "fake_clock.h"
 #include "fake_lwip.h"
 #include "fake_tusb.h"
+#include "identity/device_identity.h"
 #include "lwip/etharp.h"
 #include "lwip/init.h"
 #include "lwip/pbuf.h"
@@ -571,9 +572,12 @@ void test_init_lwip_adds_the_netif_on_the_first_candidates_addresses(void) {
   struct netif *netif = canary_usb_netif();
   TEST_ASSERT_TRUE(s_added_netif == netif);
   TEST_ASSERT_TRUE(s_lwip_init_calls >= 1);
-  TEST_ASSERT_EQUAL_UINT32(kNetworkCandidates[0].self_ip.addr, netif->ip_addr.addr);
-  TEST_ASSERT_EQUAL_UINT32(kNetworkCandidates[0].server_ip.addr, netif->gw.addr);
+  TEST_ASSERT_EQUAL_UINT32(g_network_candidates[0].self_ip.addr, netif->ip_addr.addr);
+  TEST_ASSERT_EQUAL_UINT32(g_network_candidates[0].server_ip.addr, netif->gw.addr);
   TEST_ASSERT_EQUAL_UINT16(CFG_TUD_NET_MTU, netif->mtu);
+  // A /29 on every candidate, so the mask the DHCP server hands out does not depend on which is up.
+  const ip4_addr_t mask = INIT_IP4(255, 255, 255, 248);
+  TEST_ASSERT_EQUAL_HEX32(mask.addr, netif->netmask.addr);
   TEST_ASSERT_TRUE(netif->input == ethernet_input);
   TEST_ASSERT_EQUAL_UINT8(6, netif->hwaddr_len);
   TEST_ASSERT_EQUAL_UINT8(tud_network_mac_address[5] ^ 0x01,
@@ -588,21 +592,25 @@ void test_init_lwip_adds_the_netif_on_the_first_candidates_addresses(void) {
   TEST_ASSERT_FALSE(dns_query_proc("example.com", &answer));
 }
 
-// Last: it ends with the rotation locked, which nothing can undo.
+// Last: it leaves the rotation connected-once, which nothing can undo.
 // BEHAVIOR: BOOT-004
 void test_the_rotation_applies_each_candidate_to_the_netif_and_nt4_and_then_locks(void) {
   struct netif *netif = canary_usb_netif();
   s_nt4_connected = false;
   fake_clock_advance_ms(1000);
   s_nt4_start_calls = 0;
+  static const uint8_t kRaw[DEVICE_RAW_ID_BYTES] = {1, 2, 3, 4, 5, 6, 7, 8};
+  device_identity_init(kRaw);
 
   apply_network_candidate(0);
   TEST_ASSERT_EQUAL_INT(1, s_nt4_start_calls);
   TEST_ASSERT_EQUAL_STRING("172.27.0.1", s_nt4_start_host);
   TEST_ASSERT_EQUAL_UINT16(5810, s_nt4_start_port);
-  TEST_ASSERT_EQUAL_STRING("canary", s_nt4_start_name);
-  TEST_ASSERT_EQUAL_UINT32(kNetworkCandidates[0].self_ip.addr, netif->ip_addr.addr);
-  TEST_ASSERT_EQUAL_UINT32(kNetworkCandidates[0].server_ip.addr, netif->gw.addr);
+  char client_name[16];
+  snprintf(client_name, sizeof client_name, "canary-%s", device_id());
+  TEST_ASSERT_EQUAL_STRING(client_name, s_nt4_start_name);  // one name per board
+  TEST_ASSERT_EQUAL_UINT32(g_network_candidates[0].self_ip.addr, netif->ip_addr.addr);
+  TEST_ASSERT_EQUAL_UINT32(g_network_candidates[0].server_ip.addr, netif->gw.addr);
   NetworkProbeState state;
   canary_network_state(&state);
   TEST_ASSERT_FALSE(state.locked);
@@ -618,7 +626,7 @@ void test_the_rotation_applies_each_candidate_to_the_netif_and_nt4_and_then_lock
   usb_netif_poll_rotation();  // the timeout passed: the next candidate
   TEST_ASSERT_EQUAL_INT(2, s_nt4_start_calls);
   TEST_ASSERT_EQUAL_STRING("172.26.0.1", s_nt4_start_host);
-  TEST_ASSERT_EQUAL_UINT32(kNetworkCandidates[1].self_ip.addr, netif->ip_addr.addr);
+  TEST_ASSERT_EQUAL_UINT32(g_network_candidates[1].self_ip.addr, netif->ip_addr.addr);
   canary_network_state(&state);
   TEST_ASSERT_EQUAL_UINT(1, state.index);
   TEST_ASSERT_EQUAL_UINT32(2, state.attempts);
@@ -631,6 +639,17 @@ void test_the_rotation_applies_each_candidate_to_the_netif_and_nt4_and_then_lock
   usb_netif_poll_rotation();  // locked: no more rotating
   TEST_ASSERT_EQUAL_INT(2, s_nt4_start_calls);
   TEST_ASSERT_EQUAL_UINT(1, state.index);
+
+  // A link down for long enough moves on: the host may have renamed the adapter.
+  s_nt4_connected = false;
+  usb_netif_poll_rotation();
+  fake_clock_advance_ms(30000);
+  usb_netif_poll_rotation();
+  TEST_ASSERT_EQUAL_INT(3, s_nt4_start_calls);
+  canary_network_state(&state);
+  TEST_ASSERT_FALSE(state.locked);
+  TEST_ASSERT_TRUE(state.has_connected);
+  TEST_ASSERT_EQUAL_UINT(2, state.index);
 }
 
 int main(void) {

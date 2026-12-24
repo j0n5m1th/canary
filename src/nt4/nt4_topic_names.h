@@ -6,24 +6,19 @@
 // that feature's own header: NT4_BOOTSEL_MODE_TOPIC (bootsel_trigger.h), NT4_ACCENT_COLOR_TOPIC
 // (accent/accent_color_feed.h), NT4_RENDER_ORIENTATION_TOPIC (orientation/render_orientation_feed.h).
 
-// The NT4 topic a controlling app writes to select which page
-// page_manager (see pages/page_manager.h) shows, and that this client
-// also publishes (see networktables_ws.c) -- initialized to an empty
-// string once connected, so it exists with a known type/value for any
-// NT4 client to see and edit even before a controlling app ever
-// publishes to it. Defined here, not in page_manager.h, since both this
-// module (which publishes it) and page_manager (which subscribes to it)
-// need the exact same wire name.
+// The NT4 topic a controlling app writes to select which page every Board shows; a Board's own
+// (identity/device_identity.h) overrides it (pages/page_request.h). Only a lone Board writes it,
+// on a swipe (nt4/nt4_solo.h).
 #define NT4_ACTIVE_PAGE_TOPIC "/Canary/ActivePage"
 
-// One shared prefix subscription for everything under "/Canary/". Replaces
-// one permanent subscription per /Canary/ input topic. nt4_subscribe() is
-// refcounted by name, so every consumer (bootsel_trigger.cpp,
-// page_manager.cpp, accent_color_feed.cpp, render_orientation_feed.cpp) calls it with this same string and they share one slot.
-// Any new /Canary/ input topic (e.g. /Canary/AccentColor) is covered by
-// this prefix subscription automatically.
-#define NT4_CANARY_PREFIX_TOPIC "/Canary/"
+// The custom page definitions every Board loads, one topic each (pages/page_loader.h).
+#define NT4_PAGES_TOPIC_PREFIX "/Canary/Pages/"
 
-// The status topics: what the firmware reports about itself (published by networktables_ws.c, see
-// nt4_status_topic_t in nt4/nt4_status_topics.h) all live under this prefix.
-#define NT4_STATUS_TOPIC_PREFIX "/Canary/Status/"
+// A string[] of built-in page keys the Robot program does not want shown (read by
+// pages/excluded_pages_feed.cpp). Named here because the binary-frame decoder needs it too: unlike
+// most string[] topics, every element of this one is kept.
+#define NT4_EXCLUDED_PAGES_TOPIC "/Canary/ExcludedPages"
+
+// The topics of one Board (its own inputs and /Canary/Devices/<id>/Status/*) are named in
+// identity/device_identity.h. The Board subscribes to the common inputs one by one and to its own
+// prefix, never to all of "/Canary/", so it is not sent the other Boards' topics.

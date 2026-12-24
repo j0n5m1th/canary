@@ -50,15 +50,11 @@ foreach ($entry in $usbCfg) {{
         if (-not $ip) {{ continue }}
         $octets = $ip -split '\.'
         if ($octets.Count -ne 4) {{ continue }}
-        # The board's own address is conventionally the ".1" host in
-        # this adapter's /24 -- true for all three of this project's
-        # documented network candidates (network_candidates.cpp's
-        # kNetworkCandidates): this host lands on .2 in the
-        # dev-host-dhcp case (the scenario this script actually runs
-        # against) while the board itself holds .1, the same
-        # convention Systemcore uses for its own coprocessor slots.
-        $peer = "$($octets[0]).$($octets[1]).$($octets[2]).1"
-        if ($peer -eq $ip) {{ continue }}  # we already are .1 -- nothing else to guess
+        # The board is the first address of the /29 it put this host on (its
+        # DHCP server leases .2 to .4 of the block; network_candidates.h).
+        $board = ([int]$octets[3] -band 0xF8) + 1
+        $peer = "$($octets[0]).$($octets[1]).$($octets[2]).$board"
+        if ($peer -eq $ip) {{ continue }}  # we already are it -- nothing else to guess
         Write-Host "Pinging $peer (board, via $($entry.InterfaceAlias) at $ip)"
         $result = ping -n 2 $peer | Out-String
         Write-Host $result
@@ -142,7 +138,7 @@ def get_usb_adapter_ips_macos():
 
 
 def ping_board(ips, ping_args):
-    """Ping the ".1" host of each adapter address (see the Windows branch's comment). Exit code 0/1/2."""
+    """Ping the board behind each adapter address (see the Windows branch's comment). Exit code 0/1/2."""
     if not ips:
         print("No USB network adapter detected; the board is not connected (or not enumerating).")
         return 1
@@ -152,7 +148,7 @@ def ping_board(ips, ping_args):
         octets = ip.split(".")
         if len(octets) != 4:
             continue
-        peer = f"{octets[0]}.{octets[1]}.{octets[2]}.1"
+        peer = f"{octets[0]}.{octets[1]}.{octets[2]}.{(int(octets[3]) & 0xF8) + 1}"
         if peer == ip:
             continue
         print(f"Pinging {peer} (board, via {ip})")

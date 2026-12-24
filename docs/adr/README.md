@@ -26,6 +26,7 @@ the record says so. Everything below is accepted unless the note says otherwise.
 | [0017](0017-one-websocket-session-under-both-nt4-clients.md) | One WebSocket session under both NT4 clients | Accepted and built (`src/ws_session/`) |
 | [0018](0018-systemcore-readings-belong-to-one-session.md) | Systemcore readings belong to one Systemcore session | Recorded after the bug it fixed |
 | [0019](0019-providers-claim-wanted-not-the-getters.md) | Providers claim Wanted, not the Hub's getters | |
+| [0020](0020-several-boards-on-one-robot.md) | Several Boards on one robot are told apart by a Device ID | Nothing is stored |
 
 To add one, copy the style of the others (a title, a paragraph or three), use the next number, and add a
 row here. `tests/scripts/test_adr_index.py` fails if a record is missing from this table.

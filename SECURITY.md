@@ -20,7 +20,10 @@ Canary is built for a robot network, where every device is trusted.
   Board cannot tell whether the server is the real one. Anything that can reach the Board over
   the USB link can act as that server.
 - Any NT4 client on that network can change what the Board shows: its pages, its Accent color and
-  its screen orientation. A Robot program is expected to do this.
+  its screen orientation, and which built-in pages it offers. A Robot program is expected to do
+  this.
+- Such a client can also publish another board's `Status/Info` or `Status/Saving` topic names, which
+  keeps a board from serving the plain topics, or holds off its log save for up to 25 minutes.
 - The Board writes values back to the Robot program only for a Write-back widget that a person
   touches, and only while the Robot-contact lock allows it (the Robot is known to be disabled).
 - Restart Robot Code and Reboot Systemcore use a Systemcore port that has no authentication. The

@@ -35,6 +35,11 @@ BUILTIN_HOST = "172.30.0.1"
 BUILTIN_USER = "systemcore"
 
 
+# The interfaces a device that is not the robot controller itself can reach the Systemcore on, as
+# iptables names them: a USB network adapter the image renamed, one it did not, and its WiFi AP.
+DEVICE_INTERFACES = ("ethadapt+", "usb+", "wlan0")
+
+
 def read_env_file(path=ENV_FILE):
     """Parse simple KEY=VALUE lines ('#' comments, optional quotes, optional `export `)."""
     values = {}

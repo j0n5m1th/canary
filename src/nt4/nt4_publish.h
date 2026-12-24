@@ -18,9 +18,10 @@
 // nt4_publish_bool_stop(), both of which silently no-op if passed it.
 #define NT4_INVALID_PUBUID 0xFFFFFFFFu
 
-// The dynamic publisher pool (bool, double and string, one per publishing widget). The page on screen
-// is the only holder, so this must be at least PAGE_MAX_WIDGETS; page_loader.cpp static_asserts it.
-#define NT4_DYNAMIC_PUBLISHER_MAX 9
+// The dynamic publisher pool (bool, double and string): one per publishing widget of the page on
+// screen (PAGE_MAX_WIDGETS), and two for a log save's turn signals (log_store/log_turn.h);
+// page_loader.cpp static_asserts it.
+#define NT4_DYNAMIC_PUBLISHER_MAX 11
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,6 +58,15 @@ bool nt4_publish_bool_set(uint32_t pubuid, bool value);
 // a freed pubuid integer could get silently reassigned to an unrelated
 // topic while the server still associates the old topic name with it.
 void nt4_publish_bool_stop(uint32_t pubuid);
+
+// Asks the server, once a session, to announce every Board's topics under /Canary/Devices/ without
+// their values (nt4/nt4_peers.h reads the names). False while it could not be asked: not
+// connected, or the send did not fit; ask again.
+bool nt4_watch_devices(void);
+
+// A lone Board's plain topics (nt4/nt4_solo.h): /Canary/Status/* beside its own, and
+// /Canary/ActivePage for its swipes. Off again withdraws them. A new session starts with them off.
+void nt4_set_plain_topics(bool on);
 
 // String twin of nt4_publish_bool_start/_set/_stop, sharing the same bounded
 // pool (NT4_DYNAMIC_PUBLISHER_MAX slots and pubuid range) with it. Declares

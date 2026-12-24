@@ -22,7 +22,7 @@
 // The device / link state page the System menu opens (see page_manager.h).
 #define PAGE_KEY_DIAGNOSTICS "diagnostics"
 
-// The page shown once NT4 connects, if /Canary/ActivePage names no known page.
+// The page shown once NT4 connects, if no ActivePage request names a known page.
 #define PAGE_KEY_DEFAULT "Pre-Match"
 
 // The bezel-clearance bench tool (page_registry.cpp).

@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "types": ["node", "w3c-web-usb"]
   },
-  "include": [".astro/types.d.ts", "src", "test", "tools", "e2e", "playwright.config.ts", "astro.config.mjs"],
+  "include": [".astro/types.d.ts", "src", "test", "tools", "telemetry", "e2e", "playwright.config.ts", "astro.config.mjs"],
   "exclude": ["dist"]
 }

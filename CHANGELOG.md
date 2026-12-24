@@ -14,6 +14,18 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
 
 ### Added
 
+- Several boards can be on one robot. With one, nothing changes. With more, the `/Canary/` topics
+  still reach every board, and each has a six-character Device ID, shown on its `Connecting` screen
+  and Diagnostics page, whose `/Canary/Devices/<id>/` topics override them for that board: page,
+  accent color, screen orientation, excluded pages and custom pages. Each board has its own MAC
+  address and USB subnet. `/Canary/Status/*` is published only while there is one board; with more,
+  read `/Canary/Devices/<id>/Status/*`. See
+  [docs/nt4-api.md](docs/nt4-api.md#more-than-one-canary).
+
+- `publish-page.py --device <id>`, and `trigger-bootsel.py --device <id>` or `--all`.
+- A robot program can remove built-in pages your team does not use: publish their keys as a string
+  array on `/Canary/ExcludedPages`. See [docs/nt4-api.md](docs/nt4-api.md#excluding-built-in-pages).
+
 - The Swerve and Field pages now detect YAGSL and AdvantageKit (the TalonFX and Spark swerve templates) as well as CTRE,
   and read their pose, speeds and module states. Nothing to configure; the topics are in
   [docs/nt4-api.md](docs/nt4-api.md#swerve-libraries).
@@ -21,7 +33,18 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
 - The Systemcore page builder package now carries the documentation too, with its search, at `http://<systemcore>:5804/docs/`,
   so the references are there with no internet. Its header links the builder and the docs.
 
+- The website now anonymously counts firmware flashes (and whether they worked) and page JSON downloads from the
+  builder. Details are on the site's Privacy page.
+
 ### Changed
+
+- The page-builder version alert is named `page-builder-version.<Device ID>`.
+- With several boards, a swipe changes only that screen and no longer writes `/Canary/ActivePage`.
+- `Status/Info` gains `id`, and the NetworkTables API version it reports is 2. The board's NT4 client
+  name is now `canary-<id>` (it was `canary`).
+
+- **Breaking:** on a computer, or a Systemcore that takes its address from the board, the board is no
+  longer at 192.168.7.1. It is in its own subnet in 172.28.0.0/15; the Diagnostics page shows it.
 
 - The built-in page `CTRESwerve` is now `Swerve`, since it follows whichever library the robot runs. A robot that
   selects it through `/Canary/ActivePage` must write `Swerve`. `Swerve` is also a reserved page key now, so a
@@ -32,6 +55,13 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
   `canary-page-builder`; if the Systemcore refuses the install, remove the old package first.
 
 ### Fixed
+
+- A radio status reply cut off inside `false` was read one byte past its end.
+- Two boards saving a log bundle at once no longer lose one of them: they take turns.
+- The Systemcore radio forwarding script covers adapters the image renamed `ethadaptN`, not only
+  `usbN`, so a board on one can reach the radio. Run it again over an older install.
+- A board that loses the connection for 30 seconds tries every address again. Before, one whose
+  adapter a Systemcore renamed across a reboot kept trying the old address until power-cycled.
 
 - After the NT4 connection dropped and came back, a topic from the earlier session could keep receiving values meant
   for another topic that the server gave the same id.
@@ -45,6 +75,8 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
   with `/Canary/Pages/<key>`. Publish pages only as `/Canary/Pages/<key>`.
 
 ### Notes
+
+- Development builds: a fresh `true` on `LogSave` or `LogExport` now acts once.
 
 - Canary is now open source, at <https://github.com/j0n5m1th/canary>. Report problems there; report security
   problems privately, as [SECURITY.md](SECURITY.md) describes. The web site and the flasher are unchanged, and

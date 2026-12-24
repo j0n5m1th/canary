@@ -33,6 +33,17 @@ local timestamp can lose that comparison against a publisher whose clock is unre
 earlier (a robot program's uptime has no fixed relationship to the board's); only the server-synced
 time base makes the ordering mean anything.
 
+## Only a lone board publishes a common `/Canary/` topic
+
+*The decision behind this: [ADR 0020, several Boards on one robot](../adr/0020-several-boards-on-one-robot.md).*
+
+Several boards share one NT4 server, so boards writing the same topic overwrite each other. What a
+board publishes about itself goes under `device_topic()` (`src/identity/device_identity.h`). The
+plain `/Canary/Status/*` and a swipe's `/Canary/ActivePage` go out only while `src/nt4/nt4_solo.c`
+says no other board is there; `nt4_set_plain_topics()` is the one switch, and every new session
+starts with it off. A new input gets both a common name and a board's own, and the board's own
+overrides.
+
 ## `NT4_TOPIC_TYPE_MAX` must fit `"struct:<TypeName>"`
 
 `NT4_TOPIC_TYPE_MAX` in `src/nt4/nt4_topics.h` must be large enough for `"struct:<TypeName>"`. If it
@@ -51,13 +62,14 @@ The page owns every widget's subscriptions, and the widgets hold none. `widget_f
 a second fixed topic, a topic the widget itself names, or nothing; a new kind does not compile until
 it says). `mounted_page::mount()` takes them and records the names that were granted;
 `unmount()` gives back exactly those, before the widget goes. An unbalanced release unsubscribes
-some other holder of the same name. A missing one leaks one of only 14 slots (the comment on
-`NT4_MAX_SUBSCRIPTIONS` has the budget: 3 permanent, 9 for the page on screen, 2 spare).
+some other holder of the same name. A missing one leaks one of only 23 slots (the comment on
+`NT4_MAX_SUBSCRIPTIONS` has the budget: 12 permanent, 9 for the page on screen, 2 spare).
 
-The three permanent subscriptions go through `nt4_subscribe_permanent()`:
+The permanent subscriptions go through `nt4_subscribe_permanent()`:
 
-- the `/Canary/` prefix, shared by the page manager, the orientation and accent feeds and the
-  BOOTSEL trigger;
+- the common `/Canary/` inputs, one name each, taken by the feature that reads it;
+- the board's own `/Canary/Devices/<id>/` prefix (never all of `/Canary/`, which would bring in
+  every other board's topics);
 - `/CameraPublisher`;
 - the ControlWord.
 

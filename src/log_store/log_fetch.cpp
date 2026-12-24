@@ -17,6 +17,7 @@
 #include "network/tcp_queue.h"
 #include "debug_log.h"
 #include "log_store/log_sink.h"
+#include "log_store/log_turn.h"
 #include "log_store/log_store.h"
 #include "nt4/networktables_ws.h"
 
@@ -483,13 +484,9 @@ log_fetch::Failure log_fetch_start() {
     fail(Failure::kStoreDisabled);
     return Failure::kStoreDisabled;
   }
-  // A card holds the logs, and a bundle saved to it may carry the robot's newest log (asked for first);
-  // without a card it is the plain bundle into the flash store, as it always was.
-  s_picker = log_fetch::RobotLogPicker();
-  if (!open_request(log_sink_on_sd() ? Request::kRobotLogs : Request::kGenerate)) {
-    fail(Failure::kConnectFailed);
-    return Failure::kConnectFailed;
-  }
+  // One Canary at a time (log_turn.h): log_fetch_poll() sends the first request when it is ours.
+  s_session.wait_turn();
+  log_turn::claim(uptime_ms());
   debug_log_linef("[LogFetch] started against %s:%u (%s: %u saved, %u KB free%s)", s_host,
                   (unsigned)log_fetch::kPort, log_sink_on_sd() ? "SD card" : "flash",
                   (unsigned)log_sink_count(), (unsigned)log_sink_free_kb(),
@@ -499,6 +496,7 @@ log_fetch::Failure log_fetch_start() {
 
 void log_fetch_poll() {
   if (!s_session.running()) {
+    log_turn::release();  // however the last one ended
     return;
   }
   // Read here, after log_triggers_poll() (which may have started this fetch and logged, ~8 ms): a time
@@ -516,6 +514,19 @@ void log_fetch_poll() {
     s_request = Request::kNone;
     if (log_sink_busy()) {
       log_sink_abort();
+    }
+    return;
+  }
+  if (s_session.phase() == Phase::kTurn) {
+    if (!log_turn::granted(t)) {
+      return;
+    }
+    s_session.on_turn(t);
+    // A card holds the logs, and a bundle saved to it may carry the robot's newest log (asked for
+    // first); without a card it is the plain bundle into the flash store, as it always was.
+    s_picker = log_fetch::RobotLogPicker();
+    if (!open_request(log_sink_on_sd() ? Request::kRobotLogs : Request::kGenerate)) {
+      fail(Failure::kConnectFailed);
     }
     return;
   }

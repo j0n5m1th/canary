@@ -57,7 +57,7 @@ nothing mirrored).
 ## CAM-DISC-005
 
 Camera pages own the `Cam:` key prefix: a custom page key starting with it is refused (PAGEDEF-008,
-reported in `/Canary/Status/Pages`), so a custom page can neither shadow nor block a camera.
+reported in `Status/Pages`), so a custom page can neither shadow nor block a camera.
 
 <a id="cam-disc-011"></a>
 ## CAM-DISC-011
@@ -84,19 +84,18 @@ unannounce, so it never expires a camera.
 <a id="page-003"></a>
 ## PAGE-003
 
-Swipe navigation publishes `/Canary/ActivePage` (`nt4_set_active_page()`) — never a direct switch —
-so one poll path owns every switch a person asks for. A page vanishing is the one local switch
-(PAGE-004): it leaves the robot's request in place. (The System menu's Diagnostics row is the other
-deliberate local switch: PAGE-017.)
+Swipe navigation requests the page (`page_request_swipe()`) — never a direct switch —
+so the one poll path makes every switch. The request holds until what the topics ask for changes, and a
+lone board also writes it to `/Canary/ActivePage`.
 
 <a id="page-004"></a>
 ## PAGE-004
 
 Fallback = first remaining camera page; if none, `PAGE_MANAGER_DEFAULT_PAGE_KEY` ("Pre-Match"). The
 dead page comes down at once, switched locally, even when the owner rebuilds its page array in place
-so the fallback now sits at the dead page's old address. `/Canary/ActivePage` is not written: it
+so the fallback now sits at the dead page's old address. The request is not written: it
 keeps naming the page that vanished, so the board returns to it when it comes back (a robot
-restarting, a camera plugged in again), and `/Canary/Status/CurrentPage` says what is really shown. A
+restarting, a camera plugged in again), and `Status/CurrentPage` says what is really shown. A
 custom page removed while on screen is handled the same way. Only the Swipe tier that shrank is
 consulted — a camera vanishing while on a built-in/custom page disturbs nothing. Whenever a custom
 or camera tier is re-registered, the page on screen is re-found by key, so a rotation or
@@ -120,7 +119,7 @@ pages as dots, and which tier is active, then fades out (about 1.5 s). It is nev
 ## PAGE-013
 
 `SafeAreaCalib` is a registered built-in page, selectable by writing its key to
-`/Canary/ActivePage`, but never a swipe target and never counted or shown by the page indicator, so
+an `ActivePage` topic, but never a swipe target and never counted or shown by the page indicator, so
 it can't be landed on by accident. That is its `hidden` flag (`PageDescriptor::hidden`, shared with
 `diagnostics` and `Connecting`), not its key: exactly those three built-ins are hidden. It draws red
 brackets at the true panel corners and green ones at the bezel clearance, releases every object on
@@ -457,7 +456,7 @@ and Update firmware (BOOTSEL) is a hold row there; `lv_bootsel_confirm` and the 
 ## PAGE-040
 
 `Pre-Match` is the first page after diagnostics and the page shown when NT4 connects with no
-`/Canary/ActivePage` value (PAGE-006). Five widgets on the standard grid: the auto selectable
+`ActivePage` request (PAGE-006). Five widgets on the standard grid: the auto selectable
 (landscape 8 x 2 across the top, portrait 4 x 4), then `Code Running`, `DS Link`, `FMS Link` and
 `Alert Count` (landscape a 2 x 2 below the selectable, portrait one per row, the count one row
 tall), every cell used. `Code Running` is the Systemcore hub's `/Netcomm/Status/HasUserCode` (any
@@ -622,7 +621,7 @@ after a drop "Lost the robot connection".
 ## CONN-003
 
 One server row: name and address of the network candidate being tried (`systemcore-usb0` 172.27.0.1,
-`systemcore-usb1` 172.26.0.1 or `dev-host-dhcp` 192.168.7.2), highlighted ("selected" look) while
+`systemcore-usb1` 172.26.0.1 or `dev-host-dhcp` `.2` of the board's own subnet), highlighted ("selected" look) while
 something is being tried; the row follows the rotation to the next candidate. Before the USB link is
 up nothing is being tried, so it is not highlighted. A snapshot with no candidates, a bad index or a
 missing label never reads out of range (a missing name is "?").
@@ -639,7 +638,7 @@ so a re-connect counts from 1 again. Fits its buffer at the largest counts.
 ## CONN-006
 
 When the connection drops the page manager switches to `Connecting` whatever page was up and
-whatever `/Canary/ActivePage` still holds; while NT4 is down a requested page is not shown and
+whatever the `ActivePage` request still holds; while NT4 is down a requested page is not shown and
 nothing is rebuilt; when the connection returns it lands on the requested (or default) page.
 
 <a id="conn-007"></a>
@@ -664,7 +663,7 @@ returns every LVGL object; the spinner is not clickable.
 <a id="devst-001"></a>
 ## DEVST-001
 
-The `diagnostics` page rows are, in order, Firmware, Uptime, RP USB IP, NT4 Status, NT4 Diagnostics,
+The `diagnostics` page rows are, in order, Firmware, Uptime, ID / USB IP, NT4 Status, NT4 Diagnostics,
 Network, Alerts Status (one column, one row each; portrait: the NT4 counters two
 rows tall). The two dropped rows (LVGL Heap, Debug Log) are not shown.
 
@@ -686,11 +685,11 @@ The firmware version is the repo-root `VERSION` file, read by CMake; the Board r
 <a id="sub-003"></a>
 ## SUB-003
 
-`NT4_MAX_SUBSCRIPTIONS` slots; 3 permanent names (the `/Canary/` prefix -- ActivePage, BootselMode,
-AccentColor, RenderOrientation and the page definitions all arrive through it --, the
-`/CameraPublisher` prefix, and `/DriverStation/ControlWord` for the screen policy, shared with the
+`NT4_MAX_SUBSCRIPTIONS` slots; 12 permanent names (the common `/Canary/` inputs one by one -- ActivePage,
+ExcludedPages, AccentColor, RenderOrientation, the page definitions and the development controls --,
+the board's own `/Canary/Devices/<id>/` prefix, the `/CameraPublisher` prefix, and `/DriverStation/ControlWord` for the screen policy, shared with the
 FMS page; sent as their own subscription, SUB-005); the on-screen page gets 9 (`PAGE_MAX_WIDGETS`)
-and two slots are kept spare (3 + 9 + 2 = cap 14, as `src/nt4/nt4_subscriptions.h` computes it).
+and two slots are kept spare (12 + 9 + 2 = cap 23, as `src/nt4/nt4_subscriptions.h` computes it).
 `Pre-Match` costs 3 (the Code Running mirror, the ControlWord and, until a selectable is found, the
 `/Tunables/` search -- replaced by the selectable's own `<base>/`). Camera pages cost exactly 1; a
 selectable costs 1 (PAGE-033).
@@ -716,8 +715,8 @@ WebSocket reconnect alone does not evict.
 <a id="nt4-conn-011"></a>
 ## NT4-CONN-011
 
-Through the real binary-frame decoder, a string[] on a topic whose name ends in `/options` keeps
-every element in order (not just `mjpg:` ones); beyond 16 elements, or an element over 31 bytes, is
+Through the real binary-frame decoder, a string[] on a topic whose name ends in `/options`, or on
+`/Canary/ExcludedPages`, keeps every element in order (not just `mjpg:` ones); beyond 16 elements, or an element over 31 bytes, is
 dropped (trace-logged), never fails the frame or overflows; it shares the string[] pool, so a
 full pool keeps the previous value and drops the new one; camera `streams` arrays keep their
 `mjpg:` filtering unchanged.
@@ -786,7 +785,7 @@ built in one buffer (`ws_finish_binary_frame_in_place()`).
 A valid value on `/Canary/Pages/<key>` becomes a registered custom page at once (no publish order,
 nothing to wait for), selectable by key like a built-in. The topic never takes a topic-table slot
 and a definition far over the table's 128-byte values (pretty-printed, up to 8,000 bytes) arrives
-whole. Every key's result is in `/Canary/Status/Pages`, valid JSON with its strings escaped and
+whole. Every key's result is in `Status/Pages`, valid JSON with its strings escaped and
 never over the publish limit.
 
 <a id="loader-002"></a>
@@ -991,7 +990,7 @@ its page opens).
 <a id="log-001"></a>
 ## LOG-001
 
-Primary = blocking UART + UDP + the `/Canary/Status/DebugLog` NT4 topic (low-frequency events only);
+Primary = blocking UART + UDP + the `Status/DebugLog` NT4 topic (low-frequency events only);
 trace = UDP queue only (anything frequent, including the raw-value hex dumps). There is no
 `/Canary/RawValueDebug` topic.
 
@@ -1141,7 +1140,7 @@ changes and otherwise every 250 ms; the NT4 client does not host the lock.
 ## DISP-021
 
 The lock does not hold NT4 values back: the client (`nt4_publishers.c`) keeps publishing its own topics
-(`/Canary/Status/*`, the debug-log republish, `/Canary/ActivePage`) and declaring publishers whether or
+(`Status/*`, the debug-log republish, a lone board's `/Canary/ActivePage`) and declaring publishers whether or
 not the robot is enabled. A widget write cannot come from anywhere but a touch, and the lock drops every
 touch (DISP-024). Every robot-bound request starts behind `robot_contact::may_contact_robot()`
 (`src/robot_contact/robot_contact.h`): the Systemcore control request (TCP 1740), the System menu's
@@ -1397,7 +1396,7 @@ returns to the page the robot last asked for (the default if it never asked).
 ## FLOW-002
 
 Left is next, right is previous, wrapping at both ends, never landing on a hidden page (diagnostics,
-SafeAreaCalib, Connecting). Every change is an `/Canary/ActivePage` request, the slide-in animation
+SafeAreaCalib, Connecting). Every change is an `ActivePage` request, the slide-in animation
 runs to its end on the simulated clock, and a second swipe made before the first has landed
 continues from the page the first asked for.
 
@@ -1476,6 +1475,17 @@ border up.
 Right after the board connects to a robot that publishes no ControlWord, the lock holds for
 `kUnknownGraceMs`: a swipe and a long press do nothing, while a page written over NT4 still shows. Past
 the grace a swipe changes the page and a long press opens the System menu.
+
+<a id="page-056"></a>
+## PAGE-056
+
+`/Canary/ExcludedPages` (string[]) names built-in pages by key; other names, hidden pages included,
+are ignored, and a value that is not a string[] excludes nothing. The list replaces the previous one
+and is held in RAM only. An excluded page is absent from swiping, the page indicator,
+`Status/PageKeys` and key lookup, so a request for it waits as an unknown key does, and the
+page on screen being excluded gives way like a vanished page (PAGE-004). Where the default page is
+meant (connect, leaving diagnostics, a vanished page) an excluded `Pre-Match` is stepped past.
+`Pre-Match` is not excluded while no other page is a swipe target.
 
 <a id="page-018"></a>
 ## PAGE-018

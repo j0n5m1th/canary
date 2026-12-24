@@ -51,6 +51,7 @@
 #include "robot_contact/robot_contact.h"
 #include "robot_contact/robot_state.h"
 #include "img/field26_img.h"
+#include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
 #include "nt4/nt4_clock_sync.h"
 #include "nt4/nt4_topics.h"
@@ -462,11 +463,12 @@ static void test_a_disabled_robot_at_rest_shows_on_the_fms_page(void) {
   TEST_ASSERT_FALSE(g_robot_state.enabled);
   TEST_ASSERT_FALSE(g_robot_state.fms_attached);
 
-  // Subscriptions: the shared /Canary/ prefix (covers ActivePage, BootselMode, and
-  // CustomPages), this page's alliance, and the ControlWord (the FMS boxes and the
+  // Subscriptions: the common ActivePage and ExcludedPages, this board's own prefix, this page's alliance, and the ControlWord (the FMS boxes and the
   // screen policy's feed share that one).
-  TEST_ASSERT_EQUAL_size_t(3, drive_fake_subscription_count());
-  TEST_ASSERT_TRUE(drive_fake_is_subscribed(NT4_CANARY_PREFIX_TOPIC));
+  TEST_ASSERT_EQUAL_size_t(5, drive_fake_subscription_count());
+  TEST_ASSERT_TRUE(drive_fake_is_subscribed(NT4_ACTIVE_PAGE_TOPIC));
+  TEST_ASSERT_TRUE(drive_fake_is_subscribed(NT4_EXCLUDED_PAGES_TOPIC));
+  TEST_ASSERT_TRUE(drive_fake_is_subscribed(device_topic(DEVICE_TOPIC_PREFIX)));
   TEST_ASSERT_TRUE(drive_fake_is_subscribed("/DriverStation/IsRedAlliance"));
   TEST_ASSERT_TRUE(drive_fake_is_subscribed(drive::kControlWordTopic));
 }
@@ -498,10 +500,10 @@ static void test_the_swerve_page_at_rest_shows_the_start_pose_and_idle_wheels(vo
   TEST_ASSERT_NOT_NULL(sw->cache_.get());
   TEST_ASSERT_TRUE(layout_matches(*sw, g_server->history().back()));
 
-  // The page's subscriptions: Pose, Speeds, ModuleStates, plus the ControlWord and ActivePage, and
+  // The page's subscriptions: Pose, Speeds, ModuleStates, plus the ControlWord, the permanent page topics, and
   // the other two libraries' module states while the library search settles (CTRE is found by
   // the next checkpoint, which releases them).
-  TEST_ASSERT_EQUAL_size_t(7, drive_fake_subscription_count());
+  TEST_ASSERT_EQUAL_size_t(9, drive_fake_subscription_count());
   for (const char *topic :
        {drive::kPoseTopic, drive::kSpeedsTopic, drive::kModulesTopic, drive::kControlWordTopic}) {
     TEST_ASSERT_TRUE(drive_fake_is_subscribed(topic));
@@ -699,7 +701,7 @@ static void test_an_unannounced_pose_reads_as_no_value_and_a_late_frame_is_dropp
   nt4_topic_ref_t ref = {};
   TEST_ASSERT_EQUAL_UINT32(0, nt4_topics_generation_ref(&ref, drive::kPoseTopic));
   TEST_ASSERT_TRUE(nt4_topics_has_value(drive::kModulesTopic));
-  TEST_ASSERT_EQUAL_size_t(5, drive_fake_subscription_count());
+  TEST_ASSERT_EQUAL_size_t(7, drive_fake_subscription_count());
 
   // The late frame still in flight for the old id: counted as unknown, not applied, and
   // the IsRedAlliance record after it in the same frame still was.
@@ -742,7 +744,7 @@ static void test_the_field_page_places_the_robot_where_the_pose_says(void) {
   run_to("field_page");
   TEST_ASSERT_EQUAL_STRING("Field", page_manager_active_page_key());
   // Leaving Swerve gave its subscriptions back; the Field page took its own.
-  TEST_ASSERT_EQUAL_size_t(4, drive_fake_subscription_count());
+  TEST_ASSERT_EQUAL_size_t(6, drive_fake_subscription_count());
   TEST_ASSERT_TRUE(drive_fake_is_subscribed(drive::kPoseTopic));
   TEST_ASSERT_TRUE(drive_fake_is_subscribed("/DriverStation/IsRedAlliance"));
   TEST_ASSERT_FALSE(drive_fake_is_subscribed(drive::kModulesTopic));
@@ -787,7 +789,7 @@ static void test_an_estop_shows_on_the_fms_page_and_the_feed_and_subscriptions_b
   TEST_ASSERT_TRUE(g_robot_state.known);
   TEST_ASSERT_FALSE(g_robot_state.enabled);
   // After three page changes (FMS -> Swerve -> Field -> FMS) the set is back to FMS's own.
-  TEST_ASSERT_EQUAL_size_t(3, drive_fake_subscription_count());
+  TEST_ASSERT_EQUAL_size_t(5, drive_fake_subscription_count());
   TEST_ASSERT_EQUAL_INT(0, drive_fake_subscribe_rejected_count());
 }
 
@@ -805,7 +807,7 @@ static void test_the_alliance_flip_and_the_end_of_the_estop_reach_the_screen(voi
   // The whole drive went through one parser without a stray error, and the board stayed
   // within its table and subscription budgets.
   TEST_ASSERT_TRUE(g_server->binary_frames > 400);
-  TEST_ASSERT_EQUAL_size_t(3, drive_fake_subscription_count());
+  TEST_ASSERT_EQUAL_size_t(5, drive_fake_subscription_count());
   expect_pose_timestamp_monotonic();
 }
 

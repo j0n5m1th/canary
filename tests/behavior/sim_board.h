@@ -29,7 +29,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
-#include <string>
+#include <vector>
 
 #include "board/board_info.h"
 #include "lvgl.h"
@@ -64,8 +64,11 @@ uint32_t frames_flushed();
 void connect();
 void disconnect();
 
-// The robot program (or another NT4 client) writes /Canary/ActivePage.
+// The robot program (or another NT4 client) writes /Canary/ActivePage (every board).
 void robot_selects_page(const char *key);
+
+// The robot program publishes /Canary/ExcludedPages (at most 15 names).
+void robot_excludes_pages(const std::vector<std::string> &keys);
 
 // The robot publishes a custom page: announces /Canary/Pages/<key> and sends the JSON document.
 void robot_publishes_page(const char *key, const std::string &json);
@@ -82,9 +85,8 @@ void set_active_alerts(int count);
 
 // ---- what is on screen ----------------------------------------------------------------------
 
-const char *active_page();  // page_manager_active_page_key()
-std::string
-requested_page();  // what /Canary/ActivePage holds: the request every page change goes through
+const char *active_page();     // page_manager_active_page_key()
+std::string requested_page();  // the page request in force: every page change goes through it
 
 // The first label anywhere on the screen or the top layer whose text is exactly `text` (nullptr if
 // none). Tests find what to touch by what the user reads, not by internal state.

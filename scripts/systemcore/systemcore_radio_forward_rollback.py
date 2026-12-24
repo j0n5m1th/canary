@@ -5,7 +5,7 @@ systemcore_radio_forward_apply.py.
 Removes the dedicated chain (and its jump rule from FORWARD), the MASQUERADE
 rule, the on-boot helper script, and the systemd unit -- returning the
 Systemcore's firewall to its stock state (FORWARD policy DROP, no rule between
-the USB subnets and eth0). The ruleset is left exactly as it was before the fix
+the device subnets and eth0). The ruleset is left exactly as it was before the fix
 applied, because the fix never modified any pre-existing rule.
 
 Safe to re-run even if already rolled back: every removal is guarded so a
@@ -21,7 +21,7 @@ Requires paramiko:
 import argparse
 import sys
 
-from systemcore_conn import add_connection_args, connect
+from systemcore_conn import DEVICE_INTERFACES, add_connection_args, connect
 
 CHAIN = "ROBOT-SEGMENT-FWD"
 # Must match systemcore_radio_forward_apply.py: the image ships both `iptables`
@@ -75,10 +75,10 @@ def main():
         # delete loop share one shell (a piped `while` would lose the $IPT variable).
         rules_sh = f"""#!/bin/sh
 {IPT_SELECT}
-$IPT -D FORWARD -i usb+ -o eth0 -j {CHAIN} 2>/dev/null
-$IPT -D FORWARD -i eth0 -o usb+ -j {CHAIN} 2>/dev/null
-$IPT -D FORWARD -i wlan0 -o eth0 -j {CHAIN} 2>/dev/null
-$IPT -D FORWARD -i eth0 -o wlan0 -j {CHAIN} 2>/dev/null
+for DEV in {" ".join(DEVICE_INTERFACES)}; do
+    $IPT -D FORWARD -i "$DEV" -o eth0 -j {CHAIN} 2>/dev/null
+    $IPT -D FORWARD -i eth0 -o "$DEV" -j {CHAIN} 2>/dev/null
+done
 # The MASQUERADE rule carries a "-d <radio-ip>" we don't recompute here, so delete
 # it by exact spec: `iptables -S` prints each rule as an `-A ...` line replayable
 # verbatim as a delete. Ours is the only POSTROUTING MASQUERADE with `--dport 80`
@@ -93,11 +93,11 @@ exit 0
         run(client, "sudo tee /tmp/rsf_rollback.sh > /dev/null", stdin_text=rules_sh, check=False)
         run(client, "sudo sh /tmp/rsf_rollback.sh; sudo rm -f /tmp/rsf_rollback.sh", check=False)
 
-        print("Verifying FORWARD is back to stock (no forwarding chain, no usb->eth0 jump) ...")
+        print("Verifying FORWARD is back to stock (no forwarding chain, no jump to it) ...")
         _, out, _ = run(client, f"{IPT_SELECT} sudo $IPT -L FORWARD -n -v")
         print(out.rstrip())
-        if CHAIN in out or "usb" in out or "wlan0" in out:
-            raise SystemExit(f"Rollback incomplete: {CHAIN} or a usb/wlan0 jump still present in FORWARD.")
+        if CHAIN in out:
+            raise SystemExit(f"Rollback incomplete: a jump to {CHAIN} is still present in FORWARD.")
 
         _, out, _ = run(client, f"{IPT_SELECT} sudo $IPT -t nat -L POSTROUTING -n -v")
         print(out.rstrip())

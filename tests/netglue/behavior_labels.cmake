@@ -4,12 +4,15 @@
 # behavior, or `ctest -N -L <ID>` to list them.
 # Only the tests defined in tests/netglue/CMakeLists.txt: CTest properties are
 # directory-scoped, so the parent directory's file cannot label them.
+set_tests_properties(test_device_identity PROPERTIES LABELS "MULTI-005")
 set_tests_properties(test_hub_client PROPERTIES LABELS "ALERT-005;SYSDIAG-001;SYSDIAG-008;SYSDIAG-012")
 set_tests_properties(test_hub_phonehome PROPERTIES LABELS "DISP-021")
 set_tests_properties(test_hub_status_requests PROPERTIES LABELS "SYSDIAG-008")
+set_tests_properties(test_log_turn PROPERTIES LABELS "SYSMENU-012")
+set_tests_properties(test_nt4_solo PROPERTIES LABELS "NT4-CONN-015")
 set_tests_properties(test_nt4_ws_lifecycle PROPERTIES LABELS "CONN-010;NT4-CONN-002;NT4-CONN-009;NT4-CONN-014")
 set_tests_properties(test_nt4_ws_rx PROPERTIES LABELS "NT4-RX-002;NT4-RX-003")
-set_tests_properties(test_nt4_ws_tx PROPERTIES LABELS "NT4-CONN-013")
+set_tests_properties(test_nt4_ws_tx PROPERTIES LABELS "NT4-CONN-005;NT4-CONN-013;NT4-CONN-015")
 set_tests_properties(test_pkg_version_client PROPERTIES LABELS "PKGVER-002")
 set_tests_properties(test_systemcore_control_client PROPERTIES LABELS "DISP-021")
 set_tests_properties(test_systemcore_session PROPERTIES LABELS "SYSDIAG-011")

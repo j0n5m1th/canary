@@ -10,6 +10,7 @@ extern "C" {
 }
 
 using network_rotation::kCandidateTimeoutMs;
+using network_rotation::kUnlockAfterMs;
 using network_rotation::Rotation;
 using network_rotation::Step;
 
@@ -46,11 +47,47 @@ static void test_connection_locks_once_and_stops_the_rotation(void) {
   rotation.applied(1, 0);
   TEST_ASSERT_EQUAL(static_cast<int>(Step::kLocked), static_cast<int>(rotation.poll(true, 10)));
   TEST_ASSERT_TRUE(rotation.locked());
-  // reported once; the deadline passing afterwards, or a disconnect, changes nothing
+  // reported once; the deadline passing afterwards, or a short disconnect, changes nothing
   TEST_ASSERT_EQUAL(static_cast<int>(Step::kNone), static_cast<int>(rotation.poll(true, 20)));
   TEST_ASSERT_EQUAL(static_cast<int>(Step::kNone),
                     static_cast<int>(rotation.poll(false, 10 * kCandidateTimeoutMs)));
+  TEST_ASSERT_TRUE(rotation.locked());
   TEST_ASSERT_EQUAL_UINT32(1, rotation.index());
+}
+
+// A Systemcore reboot can give a still-powered board's adapter another name and address: a lock on
+// the old one must not last for ever.
+static void test_a_link_down_long_enough_resumes_the_rotation(void) {
+  Rotation rotation(3);
+  rotation.applied(0, 0);
+  rotation.poll(true, 100);
+  const uint32_t dropped = 50000;
+  TEST_ASSERT_EQUAL(static_cast<int>(Step::kNone), static_cast<int>(rotation.poll(false, dropped)));
+  TEST_ASSERT_EQUAL(static_cast<int>(Step::kNone),
+                    static_cast<int>(rotation.poll(false, dropped + kUnlockAfterMs - 1)));
+  TEST_ASSERT_TRUE(rotation.locked());
+  TEST_ASSERT_EQUAL(static_cast<int>(Step::kAdvance),
+                    static_cast<int>(rotation.poll(false, dropped + kUnlockAfterMs)));
+  TEST_ASSERT_FALSE(rotation.locked());
+  TEST_ASSERT_TRUE(rotation.has_connected());
+  TEST_ASSERT_EQUAL_UINT32(1, rotation.next_index());
+  rotation.applied(1, dropped + kUnlockAfterMs);
+  // and it locks again on whichever candidate answers
+  TEST_ASSERT_EQUAL(static_cast<int>(Step::kLocked),
+                    static_cast<int>(rotation.poll(true, dropped + kUnlockAfterMs + 100)));
+  TEST_ASSERT_EQUAL_UINT32(1, rotation.index());
+}
+
+static void test_a_reconnect_restarts_the_unlock_time(void) {
+  Rotation rotation(3);
+  rotation.applied(0, 0);
+  rotation.poll(true, 100);
+  rotation.poll(false, 1000);
+  rotation.poll(true, 1000 + kUnlockAfterMs - 1);
+  rotation.poll(false, 1000 + kUnlockAfterMs);
+  TEST_ASSERT_EQUAL(static_cast<int>(Step::kNone),
+                    static_cast<int>(rotation.poll(false, 1000 + 2 * kUnlockAfterMs - 1)));
+  TEST_ASSERT_TRUE(rotation.locked());
 }
 
 static void test_connection_just_before_the_deadline_still_locks(void) {
@@ -89,6 +126,8 @@ int main(void) {
   RUN_TEST(test_first_candidate_waits_out_its_timeout);
   RUN_TEST(test_advance_goes_round_the_list_and_counts_attempts);
   RUN_TEST(test_connection_locks_once_and_stops_the_rotation);
+  RUN_TEST(test_a_link_down_long_enough_resumes_the_rotation);
+  RUN_TEST(test_a_reconnect_restarts_the_unlock_time);
   RUN_TEST(test_connection_just_before_the_deadline_still_locks);
   RUN_TEST(test_ms_left_counts_down_then_goes_negative);
   RUN_TEST(test_timing_survives_the_32_bit_millisecond_wrap);

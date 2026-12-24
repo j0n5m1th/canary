@@ -146,24 +146,22 @@ ssh $SSH_OPTS systemcore@$SC "sudo python3 /tmp/sniff_1740.py 20" | grep 'CLIENT
 
 Watching what a known-working client sends is often the fastest way to find what yours is missing.
 
-## Network layout (why the board is not at 172.27.0.2)
+## Network layout (which address a board ends up on)
 
-Check with `ip -br addr` on the Systemcore. On a current image:
+Check with `ip -br addr` on the Systemcore. The image renames a USB network adapter to `ethadaptN`,
+and the board's DHCP server gives the Systemcore an address on the board's own /29 in
+`172.28.0.0/15`: the board is the first address, the Systemcore the next. The diagnostics page shows
+the board's ID and address.
 
-- **`usb0` (172.27.0.1) and `usb1` (172.26.0.1)** are the Systemcore's *own* USB-gadget
-  interfaces, created at boot. They sit `DOWN`, and those names are taken.
-- **The board lands on the next free name, `usb2`**, which the image then renames `ethadapt0`
-  (`dmesg` shows `usb2: ... renamed from`). Its own DHCP server gives the Systemcore an address:
-  the board is `192.168.7.1`, the Systemcore `192.168.7.2`.
+**With two boards the names change from boot to boot.** When both enumerate together the udev rule
+can pick `ethadapt0` for both; one rename fails (`File exists` in `journalctl`) and that board keeps
+`usb0` or `usb1`. The Systemcore then gives it 172.27.0.1 or 172.26.0.1, and the board connects
+through its `systemcore-usb0` or `systemcore-usb1` candidate. The boards stay powered through a
+Systemcore reboot, so a board may have to move between these; it does so after 30 seconds without a
+connection.
 
-So the board uses its `dev-host-dhcp` network candidate, not `systemcore-usb0`. That works: the
-Systemcore's NT4 servers bind `0.0.0.0` and answer on that interface too. Two consequences:
-
-- **The hot-plug fix does not apply.** `scripts/systemcore/systemcore_hotplug_fix_apply.py`
-  reapplies a static IP when `usb0`/`usb1` reappear; the board never gets those names. Check
-  `ip -br addr` before assuming hot-plug is the problem.
-- **The comment in `src/network/network_candidates.h`** that the Systemcore "statically claims
-  172.27.0.1" for the board's `usb0` name does not hold on such an image.
+`scripts/systemcore/systemcore_hotplug_fix_apply.py` reapplies a static IP only to adapters named
+`usb0`/`usb1`. Check `ip -br addr` before assuming hot-plug is the problem.
 
 ## Reading the NT4 servers from your machine
 

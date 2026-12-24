@@ -98,7 +98,7 @@ only when its last reference is released. Several widgets often want the same to
   and the selectable is skipped, because it is a base path with no value.
 - Permanent subscriptions use `nt4_subscribe_permanent()`. Never route per-page changes through the
   permanent set.
-- `NT4_MAX_SUBSCRIPTIONS` is 14 distinct names: 3 permanent, up to `PAGE_MAX_WIDGETS` (9) for the
+- `NT4_MAX_SUBSCRIPTIONS` is 23 distinct names: 12 permanent, up to `PAGE_MAX_WIDGETS` (9) for the
   page on screen, and 2 spare. Raising `PAGE_MAX_WIDGETS` or adding a permanent subscription means
   raising `NT4_MAX_SUBSCRIPTIONS` to match.
 
@@ -113,15 +113,17 @@ page's topics, an invalid grid mounts nothing, and the swap's middle step runs b
 
 `page_manager_poll()` tracks the NT4 connection and the request, and `src/pages/active_page_decision.{h,cpp}`
 (pure, flash-resident, host-tested in `test_active_page_decision`) decides which page that means; the
-poll switches to the answer. The cases:
+poll switches to the answer. The request comes from `page_request_get()` (`src/pages/page_request.h`),
+which puts the board's own `ActivePage`, when not empty, over the common `/Canary/ActivePage`, and a
+swipe over both until what they ask for changes. Below, "the request" is that result. The cases:
 
-- **Just connected:** show the page named by `/Canary/ActivePage`, or `Pre-Match` if the topic names
-  no known page.
+- **Just connected:** show the page the request names, or `Pre-Match` if it names no known page.
+  Wherever this list says `Pre-Match`, an excluded one is stepped past (`swipe_tiers_default_key()`).
 - **Still connected:** follow later changes. A request for a page that does not exist yet (a custom
   page still resolving) is not looked up every pass. It is retried when a new custom page registers. The
   "known not to exist" memory is dropped when the request moves to the page on screen or to nothing, and
   at every connect and disconnect.
-- **Just disconnected:** show `Connecting` (reading `Reconnecting`), whatever `/Canary/ActivePage`
+- **Just disconnected:** show `Connecting` (reading `Reconnecting`), whatever the request
   last said. Its value survives a reconnect, so it could be stale, and a disconnected board cannot
   switch pages by NT4 anyway.
 - **Still disconnected:** stay on `Connecting`, unless the user opened `diagnostics` from the System
@@ -137,16 +139,16 @@ poll switches to the answer. The cases:
   the next poll; only a later one moves the page. A robot that names `diagnostics` itself gets an ordinary page, not a held one;
   `page_manager_diagnostics_open()` is the one query for "is the diagnostics page up".
 
-Once connected, the board also publishes `/Canary/ActivePage` itself, initialized to `""`, but only
-if the topic has no value yet, so a controlling app's selection is never overwritten. A switch's
+A lone board also serves `/Canary/ActivePage` (`src/nt4/nt4_solo.c`), initialized to `""`, but only if
+the topic has no value yet, so a controlling app's selection is never overwritten. A switch's
 unsubscribe-old and subscribe-new steps are batched into one subscription update with
 `nt4_subscribe_defer_begin()` and `_end()` in `switch_to()`.
 
 Without the batching, one full-list resend per widget dominated a page switch that coincides with
 a reconnect.
 
-`page_manager_poll()` runs every loop iteration, so it looks only at the `/Canary/ActivePage` value
-generation until something can have changed (a new value, including the board's own publish, a new
+`page_manager_poll()` runs every loop iteration, so it looks only at the two `ActivePage` value
+generations until something can have changed (a new value, including the board's own publish, a new
 page set, or a connection edge), and only then calls the decision, so the decision's code stays in
 flash. The decision skips `swipe_tiers_find()` while the requested key is already known
 not to exist and no page was added since. That state is normal and can last indefinitely (a controlling
@@ -157,11 +159,10 @@ custom page, and a problem only if the same key keeps being requested and never 
 
 ### Navigation position
 
-A swipe publishes its target through `page_manager_request_page()`, which also makes it the
-navigation position (`page_manager_navigation_key()`) until the next page change: the page on screen
-lags the request until the poll runs, and a second swipe fired before then must step from the first
-one's target. A publish that fails (nothing mirrored into the local topic) records neither the
-position nor the slide direction, so the next swipe steps from the page on screen. The gesture router keeps no state of its own. Both functions live in
+A swipe requests its target through `page_manager_request_page()` (`page_request_swipe()`), which
+also makes it the navigation position (`page_manager_navigation_key()`) until the next page change:
+the page on screen lags the request until the poll runs, and a second swipe fired before then must
+step from the first one's target. The gesture router keeps no state of its own. Both functions live in
 `swipe_navigation.cpp` (flash), which also keeps the slide direction the next page change uses; the page last shown in each Swipe tier is remembered there too
 (`swipe_tiers_remember()`), at the swipe and whenever the position is asked.
 
@@ -174,12 +175,24 @@ borrowed descriptor arrays, set through `swipe_tiers_set()` by `page_manager_ini
 ADR 0009). Everything that needs the table asks the module: `swipe_tiers_find()` (key lookup, built-in
 then custom then cameras), `swipe_tiers_key_collides()` (the loader and camera discovery refuse a key
 an earlier tier already holds), `swipe_tiers_locate()` (the page indicator), `swipe_tiers_pages()` (the
-`/Canary/Status/PageKeys` value), `swipe_tiers_step()` and `swipe_tiers_step_vertical()` (what a
+`Status/PageKeys` value), `swipe_tiers_step()` and `swipe_tiers_step_vertical()` (what a
 left/right or up/down swipe lands on, with `swipe_tiers_remember()` keeping the page last shown in each
-tier). A swipe target is any page not marked `hidden`. Owners rewrite their arrays in place, so a
-holder of a descriptor across a registration finds the page again by key
+tier). A swipe target is any page not marked `hidden` or excluded. Owners rewrite their arrays in
+place, so a holder of a descriptor across a registration finds the page again by key
 (`resync_active_page()` in `page_manager.cpp` does). The module is flash-resident: it runs per page
 change or per swipe, not per poll.
+
+### Excluded built-in pages
+
+`src/pages/excluded_pages_feed.{h,cpp}` reads `/Canary/ExcludedPages`, or the board's own list while
+that is not empty, when a value generation changes, turns the names into a bit mask over the built-in tier (`swipe_tiers_exclusion_bit()`) and
+calls `page_manager_set_excluded_pages()`, which re-registers the built-in tier. To the rest of the
+firmware an excluded page is absent: `swipe_tiers_find()` does not return it and it is not a swipe
+target. So leaving an excluded page on screen is the vanished-page fallback, and a request for one
+is an unresolved request that is retried when the set changes. The one exception lives in
+`swipe_tiers.cpp`: `Pre-Match` is not excluded while nothing else is a swipe target, which is
+re-evaluated as custom pages and cameras come and go. Wire contract:
+[nt4-api.md](../nt4-api.md#excluding-built-in-pages).
 
 ## The Connecting splash
 
@@ -194,8 +207,10 @@ It shows:
 - a detail line: `Waiting for the USB link`, `Looking for the robot`, `Server is answering`,
   `No answer, retrying` or `Lost the robot connection`;
 - the one server being tried (name and address), highlighted once the USB link is up;
-- `Attempt N - next server in S s`, where N is `nt4_connect_attempts()`;
-- the hint `Long-press for System menu`.
+- `Attempt N - next server in S s`, where N is `nt4_connect_attempts()`. The countdown shows only
+  before the first connection: after a drop the line is `Attempt N`, also once the rotation has
+  resumed (`network_rotation.h`) and the server row is changing;
+- the board's Device ID and the hint `Long-press for System menu`.
 
 It is not a swipe target, is not in the page indicator, and uses no subscription slot. To see it,
 boot the board with no NT4 server, or stop the server while connected. Tests:
@@ -255,7 +270,7 @@ boot the board with no NT4 server, or stop the server while connected. Tests:
   `test_page_activation_memory` (`test_every_system_value_is_shown_in_full_in_both_orientations`)
   checks the longest plausible values.
 - **SafeAreaCalib.** Corner brackets for tuning `kPageBezelClearancePx`. Never a swipe
-  target; select it by writing its key to `/Canary/ActivePage`. The brackets follow the board's
+  target; select it by writing its key to an `ActivePage` topic. The brackets follow the board's
   rotation. Portrait orientations are host-tested only.
 
 `Overview`, `System` and `Factory` read from the Systemcore hub through `src/systemcore_diag/`, not
@@ -276,7 +291,8 @@ or custom page is rejected and logged once. Only a robot program's own CameraSer
 Wire details: [nt4-api.md](../nt4-api.md#cameras).
 
 The `string[]` values live in a small pool in `nt4_topics.c`: four 512-byte entries (one full
-16-option list each) and two 384-byte entries for the `mjpg:` arrays. An empty
+16-option list each) and three 384-byte entries, for the `mjpg:` arrays and
+`/Canary/ExcludedPages`. An empty
 array takes no entry. An array beyond the pool is refused with a log line, not a crash.
 
 The two-core decode split is described in [architecture.md](../architecture.md#cameras-and-core1).
@@ -287,7 +303,7 @@ To test without a camera, run `python scripts/dev/mjpeg-test-server.py` on a dev
 
 `src/pages/page_loader.{h,cpp}` (flash-resident) brings a published page to the screen.
 
-- A topic router (`src/nt4/nt4_router.{h,c}`) lets the loader claim every `/Canary/Pages/...`
+- A topic router (`src/nt4/nt4_router.{h,c}`) lets the loader claim every `/Canary/Pages/...` and `/Canary/Devices/<id>/Pages/...`
   announce and value before the topic table sees it. A page value is far larger than the table's
   128-byte values, so it never enters the table and a full table cannot crowd a page out.
 - Each arriving value is parsed into a staging `page_def_t`, compared with the stored page, and if
@@ -295,12 +311,15 @@ To test without a camera, run `python scripts/dev/mjpeg-test-server.py` on a dev
   place by `page_manager_replace_page()` (rebuilt at most twice a second). An invalid update keeps
   the previous good version.
 - A page is removed by publishing `""`, or by an unannounce plus a 2 s grace. After a reconnect, a
-  page the server does not re-announce is swept once no `/Canary/Pages/` announce has arrived for 2
+  page the server does not re-announce is swept once no page topic announce has arrived for 2
   s (never sooner than 3 s after the subscription went out). Identical re-published values cause no
   rebuild.
-- Per-key results and notes go to `/Canary/Status/Pages`, so a release build, which has no debug
+- Per-key results and notes go to the `Status/Pages` topic, so a release build, which has no debug
   log, still tells the robot why a page was refused. A page that disappears while on screen falls
-  back locally and never writes `/Canary/ActivePage`.
+  back locally and never writes a request.
+- A key defined both commonly and under the board's own prefix takes two slots, and the board's own
+  is registered. When that changes which definition the page on screen comes from, the page is
+  rebuilt.
 - The slots are the storage the custom Swipe tier's descriptors, and so the mounted widgets' topic
   and label strings, point into, so the loader and the page manager share one lifetime rule. A
   definition for the page on screen (`page_manager_active_page_key()`) is only staged on arrival and
@@ -310,7 +329,7 @@ To test without a camera, run `python scripts/dev/mjpeg-test-server.py` on a dev
   moved the page manager off it. `tests/pages/test_custom_page_replacement.cpp` runs the real loader
   and the real page manager together over these cases (replace and remove on screen, the throttle,
   the reconnect sweep, replace off screen).
-- The board also produces `/Canary/Status/Info` (versions, limits), `CurrentPage` and `PageKeys` on
+- The board also produces `Status/Info` (versions, limits), `CurrentPage` and `PageKeys` on
   demand from `src/pages/nt4_status_topics.cpp`.
 
 The parser is one pure C file, `src/pages/page_def_json.{h,c}`. The kinds it accepts are listed

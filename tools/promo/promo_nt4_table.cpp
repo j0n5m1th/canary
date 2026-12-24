@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
 #include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
@@ -54,6 +55,9 @@ bool drive_fake_is_subscribed(const char *topic) {
 
 void nt4_start(const char *, uint16_t, const char *) {}
 void nt4_poll(void) {}
+void nt4_forget_unannounced(const char *name) {
+  nt4_topics_drop_unannounced(name);
+}
 
 void nt4_set_active_page(const char *key) {
   if (key != nullptr) {

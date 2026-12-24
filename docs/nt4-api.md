@@ -4,17 +4,21 @@ Canary is an NT4 (NetworkTables 4) client. Your robot program (or simulation) pu
 the board reads them and shows pages.
 Page JSON validates against [nt4-pages.schema.json](nt4-pages.schema.json).
 
-**API version 1.** `/Canary/Status/Info` reports the version a board speaks.
+With one Canary on the robot, every topic is under `/Canary/`, and that is all a robot program needs.
+With [more than one](#more-than-one-canary), the same names still reach every board, and each board
+can also be addressed by its Device ID.
 
 ## Contents
 
 - [Quick reference](#quick-reference)
 - [Setting the active page](#setting-the-active-page)
+- [Excluding built-in pages](#excluding-built-in-pages)
 - [Swerve libraries](#swerve-libraries)
 - [Accent color](#accent-color)
 - [Render orientation](#render-orientation)
 - [Custom pages](#custom-pages)
 - [Cameras](#cameras)
+- [More than one Canary](#more-than-one-canary)
 - [Topics Canary publishes](#topics-canary-publishes)
 - [Page builder package version alert](#page-builder-package-version-alert)
 - [Capacity limits reference](#capacity-limits-reference)
@@ -22,19 +26,19 @@ Page JSON validates against [nt4-pages.schema.json](nt4-pages.schema.json).
 
 ## Quick reference
 
-Board publishes live under `/Canary/Status/`. You write at `/Canary/` and `/Canary/Pages/`.
-
 ### Topics you write
 
 | Topic | Type | Purpose |
 |---|---|---|
 | `/Canary/Pages/<key>` | string (`string` or `json`) | One custom page as JSON (≤ 8,000 bytes). Publish `""` to remove it. |
-| `/Canary/ActivePage` | string | Page to show, by key. The board also writes this on a swipe. |
+| `/Canary/ActivePage` | string | Page to show, by key. The board also writes it when you swipe ([several boards](#what-a-board-publishes) differ). |
+| `/Canary/ExcludedPages` | string[] | Built-in pages not to show. See [Excluding built-in pages](#excluding-built-in-pages). |
 | `/Canary/AccentColor` | string | Theme accent (`#RRGGBB`). Invalid or absent → Canary Yellow. |
 | `/Canary/RenderOrientation` | string | `dynamic` (default), `landscape`, `portrait`, `landscape-flipped`, `portrait-flipped`. |
 | `/Canary/BootselMode` | boolean | **Dev builds only.** Fresh `true` → USB BOOTSEL. |
 | `/Canary/LogSave`, `/Canary/LogExport` | boolean | **Dev builds only.** Fresh `true` runs Save / Export logs. |
 | `/Canary/DevMatch` | int | **Dev builds only.** Stand-in for ControlWord for after-match save (`1` / `2` / `0`). |
+| `/Canary/Devices/<id>/<name>` | as above | The same names for one board, [overriding the common one](#all-boards-or-one). `DevMatch` has none. |
 
 The board also reads topics your pages display, Tunables sub-topics, CameraServer streams under
 `/CameraPublisher/<name>/streams`, and a few `/DriverStation` and `/FMSInfo` topics, plus the
@@ -44,13 +48,16 @@ The board also reads topics your pages display, Tunables sub-topics, CameraServe
 
 | Topic | Type | Purpose |
 |---|---|---|
-| `/Canary/Status/Info` | string (JSON) | Firmware, API/schema versions, board id, limits. Once per connection. |
+| `/Canary/Status/Info` | string (JSON) | Device ID, firmware, API/schema versions, board type, limits. Once per connection. |
 | `/Canary/Status/CurrentPage` | string | Page **actually on screen** (not just requested). |
-| `/Canary/Status/PageKeys` | string[] | Swipeable page keys, in order. |
+| `/Canary/Status/PageKeys` | string[] | Swipeable page keys, in order (excluded pages are left out). |
 | `/Canary/Status/Pages` | string (JSON) | Load result per custom page. **Only feedback in a release build.** |
 | `/Canary/Status/DebugLog` | string | **Dev builds only.** Low-frequency events. |
-| `/Canary/ActivePage` | string | Written on a swipe (and `""` once after connect if empty). |
+| `/Canary/ActivePage` | string | Written on a swipe (and set to `""` after connecting if nothing has set it). |
 | widget write-backs | per kind | Command/selectable/toggle/slider publishes on tap or drag. |
+
+With [several boards](#what-a-board-publishes), each publishes these under
+`/Canary/Devices/<id>/Status/` instead.
 
 Publishes use a clock-synced timestamp and are re-sent on reconnect.
 
@@ -76,8 +83,13 @@ Publishes use a clock-synced timestamp and are re-sent on reconnect.
 
 Hidden from swiping (still selectable by name): `diagnostics`, `Connecting`, `SafeAreaCalib`.
 
-**Read** `/Canary/Status/CurrentPage` for what is on screen. `/Canary/ActivePage` is only the
-request. They differ for unknown keys and while disconnected (`Connecting`).
+**Read** `/Canary/Status/CurrentPage` for what is on screen. `ActivePage` is only the request. They
+differ for unknown keys, while disconnected (`Connecting`), and with several boards after a swipe or
+when a board's own `ActivePage` overrides.
+
+A swipe lasts until the request changes. NetworkTables publishers normally do not send a value that
+has not changed, so writing the same key again does not move a board that was swiped within the same
+page. Write another key first, or write it from a new publisher.
 
 **Behavior in short:**
 
@@ -86,7 +98,51 @@ request. They differ for unknown keys and while disconnected (`Connecting`).
 - Writes work only while connected. While disconnected the board shows `Connecting`.
 - An unknown key is remembered and applied when that page appears.
 - If the on-screen page vanishes, the board picks another locally and does **not** rewrite
-  `/Canary/ActivePage` (so your request returns when the page comes back). Only a swipe writes it.
+  the request (so it returns when the page comes back). Only a swipe writes it.
+
+## Excluding built-in pages
+
+`/Canary/ExcludedPages` (string[]) lists the built-in pages your team does not want. Publish it when
+the robot program starts:
+
+```java
+private final StringArrayPublisher excludedPages = NetworkTableInstance.getDefault()
+    .getStringArrayTopic("/Canary/ExcludedPages").publish();
+
+public Robot() {
+  excludedPages.set(new String[] {"Radio", "Factory"});
+}
+```
+
+```bash
+export MSYS_NO_PATHCONV=1   # Git Bash on Windows
+python scripts/nt4-client.py --host <ip> \
+  set /Canary/ExcludedPages '["Radio","Factory"]' --type "string[]" --forever
+```
+
+Names you can list: `Pre-Match`, `FMS`, `Swerve`, `Field`, `Alerts`, `Radio`, `Overview`, `System`,
+`Factory`. Spelling and case must match. Anything else is ignored, including custom pages (stop
+publishing those, or set `hidden`), cameras, `diagnostics`, `Connecting` and `SafeAreaCalib`. At
+most 16 names are read, and a name over 31 bytes is ignored.
+
+An excluded page:
+
+- is left out of swiping, the page indicator and `/Canary/Status/PageKeys`;
+- cannot be selected through `/Canary/ActivePage`: the request is treated like an unknown key, and
+  is applied if the page is allowed again;
+- is left at once if it is on screen, for the first built-in page still allowed, else the first
+  custom page, else the first camera.
+
+Excluding `Alerts` also turns off the tap on Pre-Match's Alert Count.
+
+- **The list replaces the previous one.** Publish an empty array to show every page again.
+- **The default page moves.** If `Pre-Match` is excluded, wherever the board would have shown it, it
+  shows the first page still allowed: built-in, then custom, then camera.
+- **Something is always shown.** `Pre-Match` stays while there is no other page to swipe to. So you
+  can exclude all nine if you publish custom pages.
+- **Not persisted.** Nothing is stored on the board. Like the accent color, the last list stays
+  through an NT4 drop, so a robot program that stops publishing it keeps the old list until the
+  board is power-cycled; publish an empty array instead.
 
 ## Swerve libraries
 
@@ -150,7 +206,7 @@ python scripts/nt4-client.py --host <ip> \
 ## Custom pages
 
 Publish one string topic per page: `/Canary/Pages/<key>` = the page JSON. The board validates it,
-adds it to the swipe list, and reports the result on `/Canary/Status/Pages`. No firmware change
+adds it to the swipe list, and reports the result on its `Status/Pages` topic. No firmware change
 needed.
 
 The format is **strict**: no inferred kinds, default spans, or implied portrait layouts.
@@ -432,7 +488,7 @@ readout kinds. Values come from `src/pages/widget_min_sizes.h`.
 
 ### Status and feedback
 
-`/Canary/Status/Pages` — did my page load? Present in release builds.
+`/Canary/Status/Pages`: did my page load? Present in release builds.
 
 ```json
 {"pages":{"Shot":"ok","Bad":"widgets[1].landscape.size[0]: 9 is out of range 1..8 (previous kept)"},
@@ -446,7 +502,7 @@ still showing. Fix the first error and republish.
 ### Limits
 
 See [Capacity limits reference](#capacity-limits-reference). The same numbers appear in
-`/Canary/Status/Info` under `limits`.
+`Status/Info` under `limits`.
 
 ## Cameras
 
@@ -459,20 +515,87 @@ PhotonVision: processed Output streams only; key like `Cam:photonvision_1182_Out
 [limits](#capacity-limits-reference). Oversized JPEG frames are skipped with an on-screen warning;
 lower stream resolution/quality if you see it.
 
+## More than one Canary
+
+Several boards can be on one robot. Nothing changes for what you write: every `/Canary/` topic above
+reaches every board. What changes is that a board can also be addressed on its own, and that, while
+more than one is connected, no board publishes the plain `/Canary/Status/*` names.
+
+### Device ID
+
+Each board has a **Device ID**: six upper-case hex characters, such as `3FA9C2`. It comes from the
+chip, so it is the same after every restart and reflash, in any USB port. To find a board's id:
+
+- read it on its `Connecting` screen;
+- long-press, tap Diagnostics, and read the `ID / USB IP` row;
+- or list what is connected (`<ip>` is the NT4 server):
+
+```bash
+MSYS_NO_PATHCONV=1 python scripts/nt4-client.py --host <ip> list --prefix /Canary/Devices
+```
+
+### All boards, or one
+
+`/Canary/<name>` applies to every board. `/Canary/Devices/<id>/<name>` applies to one, and there is
+one rule: **a board's own value, when it is not empty, overrides the common one.** It holds for
+`ActivePage`, `AccentColor`, `RenderOrientation`, `ExcludedPages` and `Pages/<key>`. The development
+triggers (`BootselMode`, `LogSave`, `LogExport`) fire from either topic; `DevMatch` is common only.
+
+Publishing `""` (or an empty array) to a board's topic clears it, and the board follows the common
+one again. So does closing the publisher: a board's own value counts only while something publishes
+it. After a reconnect the board drops one the server no longer has, within a few seconds.
+
+A swipe changes only the screen that was swiped, and lasts until what is asked of that board
+changes.
+
+### What a board publishes
+
+Each board always publishes under its own `/Canary/Devices/<id>/Status/`: `Info`, `CurrentPage`,
+`PageKeys`, `Pages`, and `DebugLog` in development builds. `SaveWaiting` and `Saving` exist there
+while the board waits to save a log bundle, or saves it: the boards take turns by them.
+
+The plain `/Canary/Status/*`, and a swipe's write to `/Canary/ActivePage`, come only from a board that
+is **the only one**:
+
+- A board is alone once it has been connected for 3 s without another board's `Status/Info`.
+- It withdraws the plain topics as soon as another board appears, and serves them again when it is
+  the only one left. So code that reads `/Canary/Status/...` sees no value while two are connected.
+- Boards that connect within 3 s of each other never serve them. If one connects more than 3 s
+  before another, it serves them until the other appears.
+- A page swiped while there was one board stays on `/Canary/ActivePage` while something else holds
+  that topic, and a board added later starts on it.
+
+### Pages for one board
+
+A common page is loaded by every board. A page under `/Canary/Devices/<id>/Pages/<key>` is loaded by
+that board only, and replaces a common page with the same key. Both kinds share the board's [custom
+page cap](#capacity-limits-reference). If a device page and a common page with different keys have the
+same `order`, the device page is shown.
+
+In `Status/Pages`, a device page is listed as `device/<key>`. A common page it replaces reads
+`not shown: this device has its own page "<key>"`.
+
+### On the USB network
+
+Each board has its own MAC address and its own subnet, so one Systemcore or computer can hold
+several ([architecture.md](architecture.md#usb-and-networking)). Each takes one USB port.
+
 ## Topics Canary publishes
 
-Under `/Canary/Status/` (plus `/Canary/ActivePage` on swipe). Sent after clock sync; re-sent on
-reconnect.
+Under `/Canary/Status/` (with several boards, under each board's own
+`/Canary/Devices/<id>/Status/`: [More than one Canary](#more-than-one-canary)). Sent after clock
+sync; re-sent on reconnect.
 
-**`/Canary/Status/Info`** (once per connection):
+**`Status/Info`** (once per connection):
 
 ```json
-{"firmware":"0.2.0","git":"a1b2c3d","build":"release","api":1,"pageSchema":1,"board":"amoled164",
+{"id":"3FA9C2","firmware":"0.2.0","git":"a1b2c3d","build":"release","api":2,"pageSchema":1,"board":"amoled164",
  "limits":{"customPages":8,"widgets":9,"grid":8,"pageBytes":8000,"key":31,"topic":63,"label":31,"unit":7}}
 ```
 
 `CurrentPage`, `PageKeys`, and `Pages` are in the [quick reference](#topics-the-board-writes).
-`DebugLog` is **dev builds only**. `/Canary/BootselMode` is input-only (never published by the
+`id` is the Device ID; `board` is the board type. `DebugLog` is **dev builds only**.
+`/Canary/BootselMode` is input-only (never published by the
 board).
 
 ## Page builder package version alert
@@ -482,7 +605,7 @@ Systemcore alert on the hub (port 6810):
 
 | Topic | Value |
 |---|---|
-| `/Netcomm/Alerts/Canary/<level>/page-builder-version.<board id>/active` | non-zero while active |
+| `/Netcomm/Alerts/Canary/<level>/page-builder-version.<device id>/active` | non-zero while active |
 | `…/text` | e.g. `Page builder package 0.3.0 differs from firmware 0.4.1` |
 
 `<level>` is `1` (major mismatch) or `2` (minor/patch). Matching / missing / unparsable versions
@@ -490,14 +613,14 @@ publish nothing.
 
 ## Capacity limits reference
 
-Compile-time limits for the current firmware. Prefer `/Canary/Status/Info`.`limits` at runtime.
+Compile-time limits for the current firmware. Prefer `Status/Info`.`limits` at runtime.
 
 | Limit | Value |
 |---|---|
 | Widgets per page | 9 |
 | Grid columns / rows | 8 / 8 |
 | Custom pages held | 8 |
-| `/Canary/Pages/` topics tracked | 10 |
+| Page topics tracked (common and device together) | 10 |
 | Page document | 8,000 bytes |
 | Cameras tracked | 8 |
 | Page key / `topic` / `label` / `unit` | 31 / 63 / 31 / 7 bytes |
@@ -507,7 +630,8 @@ Compile-time limits for the current firmware. Prefer `/Canary/Status/Info`.`limi
 | Write-back widgets at once | 9 |
 | `button_group` options as buttons | 4 |
 | `selectable` options / option length | 16 / 31 bytes |
-| Subscriptions | 14 (3 permanent + 9 page + 2 spare) |
+| `/Canary/ExcludedPages` names / name length | 16 / 31 bytes |
+| Subscriptions | 23 (12 permanent + 9 page + 2 spare) |
 
 ## Developer controls (development builds)
 
@@ -516,7 +640,8 @@ every build.
 
 ### Remote BOOTSEL entry
 
-`/Canary/BootselMode` (boolean, write-only). Fresh `true` (after connect has been up > 2 s; write
+`/Canary/BootselMode` (boolean, write-only) reboots **every** board;
+`/Canary/Devices/<id>/BootselMode` reboots one. Fresh `true` (after connect has been up > 2 s; write
 `false` then `true` to re-arm) reboots into USB BOOTSEL. Deferred while the robot is enabled.
 Use `scripts/trigger-bootsel.py`. Confirmation is the mass-storage drive mounting — there is no
 ack topic.
@@ -529,4 +654,6 @@ ack topic.
 | `/Canary/LogExport` | Fresh `true` → Export logs as USB drive. |
 | `/Canary/DevMatch` | `1` = match running, `2` = FMS attached+disabled, `0` = real ControlWord. |
 
-Same fresh-`true` rule as BootselMode (`false` then `true`).
+Same fresh-`true` rule as BootselMode (`false` then `true`). `LogSave` and `LogExport` also work
+under `/Canary/Devices/<id>/` for one board.
+Each fresh `true` acts once: one that stays `true`, or arrives while a save runs, is not repeated.

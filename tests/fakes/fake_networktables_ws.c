@@ -10,6 +10,7 @@
 // delivers any values is itself a real, intended state, not a test
 // artifact.
 
+#include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
 #include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
@@ -27,6 +28,11 @@ static int s_has_active_page = 0;
 static int s_active_page_send_fails = 0;
 // Moves on every store, like the real topic table's value generation.
 static uint32_t s_active_page_generation = 0;
+// This board's own ActivePage (a swipe's request), beside the common one above.
+static char s_device_page[FAKE_ACTIVE_PAGE_MAX] = "";
+static int s_has_device_page = 0;
+static uint32_t s_device_page_generation = 0;
+
 static char s_numeric_topic[NT4_TOPIC_NAME_MAX] = "";
 static int s_has_numeric_double = 0;
 static double s_numeric_double = 0.0;
@@ -96,6 +102,9 @@ void nt4_start(const char *server_ip, uint16_t port, const char *client_name) {
 }
 
 void nt4_poll(void) {}
+void nt4_forget_unannounced(const char *name) {
+  (void)name;
+}
 
 void fake_nt4_set_active_page_send_fails(int fails) {
   s_active_page_send_fails = fails;
@@ -627,6 +636,11 @@ bool nt4_get_string(const char *name, char *out, size_t out_size) {
     out[out_size - 1] = '\0';
     return true;
   }
+  if (strcmp(name, device_topic(DEVICE_TOPIC_ACTIVE_PAGE)) == 0 && s_has_device_page) {
+    strncpy(out, s_device_page, out_size - 1);
+    out[out_size - 1] = '\0';
+    return true;
+  }
   const fake_string_topic_t *t = find_string_topic(name, 0);
   if (t != NULL && t->has_value && out != NULL && out_size > 0 && strlen(t->value) < out_size) {
     strcpy(out, t->value);
@@ -698,6 +712,10 @@ uint32_t nt4_value_generation_ref(nt4_topic_ref_t *ref, const char *name) {
   (void)ref;
   if (s_has_active_page && name != NULL && strcmp(name, NT4_ACTIVE_PAGE_TOPIC) == 0) {
     return s_active_page_generation;
+  }
+  if (s_has_device_page && name != NULL &&
+      strcmp(name, device_topic(DEVICE_TOPIC_ACTIVE_PAGE)) == 0) {
+    return s_device_page_generation;
   }
   if (s_has_bool && name != NULL && strcmp(name, s_bool_topic) == 0) {
     return s_bool_generation;

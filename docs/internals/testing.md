@@ -499,7 +499,7 @@ The project is not considered correct until all of the following are true.
 - The RP2350 enumerates as a network adapter on the host over USB.
 - The host OS identifies the Board as an Ethernet-like interface rather than a serial port or unknown USB device.
 - The host receives an IPv4 address on the network candidate that applies: a generic dev host
-  gets `192.168.7.x` from the Board's DHCP server; a Systemcore takes `172.27.0.1` itself when the
+  gets an address in the Board's own `/29` (in 172.28.0.0/15) from the Board's DHCP server; a Systemcore takes `172.27.0.1` itself when the
   Board lands on its `usb0` name (`src/network/network_candidates.h`).
 - The board can respond to traffic and maintain a valid link state while USB remains connected.
 
@@ -509,7 +509,7 @@ The project is not considered correct until all of the following are true.
   reached from the System menu while the `Connecting` splash is up) against a running NT4 server.
 - The `FMS` page's fields (`IsRedAlliance`, `ControlWord`-derived flags) update live on the display when
   published by the server. The Board shows `Pre-Match` first once connected, unless
-  `/Canary/ActivePage` names another page.
+  an `ActivePage` topic names another page.
 - On a dropped connection, the board switches to the `Connecting` splash (reading `Reconnecting`),
   retries automatically, and recovers once the server or network path is restored.
 
@@ -533,11 +533,12 @@ On Windows:
 ```
 Get-NetAdapter | Format-Table Name, InterfaceDescription, Status, MacAddress
 Get-NetIPConfiguration
-ping 192.168.7.1
+ping <board-address>
 ```
 
-Expected result: an adapter named **"Remote NDIS based Internet Sharing Device"** appears with
-`Status: Up`, gets an address in `192.168.7.x` via the board's onboard DHCP server, and responds to
+`<board-address>` is the one on the Board's `diagnostics` page (`ID / USB IP`). Expected result: an
+adapter named **"Remote NDIS based Internet Sharing Device"** appears with
+`Status: Up`, gets an address in 172.28.0.0/15 via the board's onboard DHCP server, and responds to
 ping. If it instead shows a warning icon in Device Manager with Code 28 ("The drivers for this
 device are not installed"), see [gotchas.md](gotchas.md#usb-config-order).
 `scripts/validate-usb-ethernet.py` and `scripts/host-check.py` automate these same checks.
@@ -551,8 +552,9 @@ server), so nothing listens on port 80 to `curl` against.
 - After boot, the screen shows the `Connecting` splash with the candidate being tried highlighted;
   once a Robot program publishing NetworkTables is running, it switches to `Pre-Match` by itself.
   A long press while still connecting opens the System menu, and its Diagnostics row shows the
-  `diagnostics` page (`RP USB IP`, `Network <candidate> locked`, `NT4 Status`).
-- The candidate depends on the Systemcore image: `systemcore-usb0` (`172.27.0.2`) when the Board
-  gets the `usb0` name, otherwise `dev-host-dhcp` (`192.168.7.1`). Both work; the
+  `diagnostics` page (`ID / USB IP`, `Network <candidate> locked`, `NT4 Status`).
+- The candidate depends on what the Systemcore names the adapter: `systemcore-usb0` or
+  `systemcore-usb1` when it stays `usb0` or `usb1`, otherwise `dev-host-dhcp` (the Board's own
+  subnet). All work, and with several Boards it can differ from boot to boot; the
   `systemcore-remote` skill (`.claude/skills/systemcore-remote/SKILL.md`) explains how to tell.
 - The `FMS` page's fields should update live as they change on the server.

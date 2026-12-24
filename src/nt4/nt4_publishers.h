@@ -23,5 +23,5 @@ uint64_t nt4_transport_timestamp_us(
 extern bool g_nt4_publishers_busy;
 void nt4_publishers_session_reset(void);
 void nt4_publishers_session_opened(void);
-void nt4_publishers_poll(absolute_time_t now);
+void nt4_publishers_poll(void);
 bool nt4_publishers_debug_log(const char *message);

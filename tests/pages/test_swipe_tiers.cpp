@@ -1,4 +1,4 @@
-// BEHAVIOR: PAGE-008 (see docs/internals/behavior.md; audited by scripts/check-behavior-links.py)
+// BEHAVIOR: PAGE-008, PAGE-056 (see docs/internals/behavior.md; audited by scripts/check-behavior-links.py)
 
 #include "pages/swipe_tiers.h"
 
@@ -43,6 +43,7 @@ void clear_tier(size_t tier) {
 }  // namespace
 
 void setUp() {
+  swipe_tiers_set_excluded(0);
   for (size_t tier = 0; tier < kSwipeTierCount; ++tier) {
     set_tier(tier, kNeutral);
     swipe_tiers_remember("~");
@@ -53,6 +54,62 @@ void setUp() {
 void tearDown() {}
 
 // --- Left/right: cycling within the tier that holds the page ----------------------------
+
+// --- Excluded built-in pages -----------------------------------------------------------
+
+static void test_an_excluded_page_is_not_found_counted_located_or_stepped_to(void) {
+  set_tier(kSwipeTierBuiltin, kPages);
+  swipe_tiers_set_excluded(swipe_tiers_exclusion_bit("Swerve"));
+  TEST_ASSERT_NULL(swipe_tiers_find("Swerve"));
+  TEST_ASSERT_EQUAL_size_t(2, swipe_tiers_target_count(kSwipeTierBuiltin));
+  SwipeLocation where = {};
+  TEST_ASSERT_FALSE(swipe_tiers_locate("Swerve", &where));
+  TEST_ASSERT_TRUE(swipe_tiers_locate("Extra", &where));
+  TEST_ASSERT_EQUAL_size_t(1, where.index);
+  TEST_ASSERT_TRUE(key_eq(swipe_tiers_step("FMS", 1), "Extra"));
+  TEST_ASSERT_TRUE(key_eq(swipe_tiers_step("Extra", -1), "FMS"));
+}
+
+static void test_only_visible_built_in_pages_have_an_exclusion_bit(void) {
+  set_tier(kSwipeTierBuiltin, kPages);
+  set_tier(kSwipeTierCustom, kNeutral);
+  TEST_ASSERT_NOT_EQUAL_UINT32(0, swipe_tiers_exclusion_bit("FMS"));
+  TEST_ASSERT_EQUAL_UINT32(0, swipe_tiers_exclusion_bit("diagnostics"));
+  TEST_ASSERT_EQUAL_UINT32(0, swipe_tiers_exclusion_bit("~"));  // a custom page
+  TEST_ASSERT_EQUAL_UINT32(0, swipe_tiers_exclusion_bit("fms"));
+  TEST_ASSERT_EQUAL_UINT32(0, swipe_tiers_exclusion_bit(nullptr));
+}
+
+static void test_the_mask_leaves_other_tiers_alone(void) {
+  set_tier(kSwipeTierBuiltin, kPages);
+  set_tier(kSwipeTierCustom, kNeutral);
+  swipe_tiers_set_excluded(0xFFFFFFFFu);
+  TEST_ASSERT_EQUAL_size_t(1, swipe_tiers_target_count(kSwipeTierCustom));
+  TEST_ASSERT_NOT_NULL(swipe_tiers_find("~"));
+  TEST_ASSERT_NOT_NULL(swipe_tiers_find("diagnostics"));                // hidden, so not excludable
+  TEST_ASSERT_TRUE(swipe_tiers_key_collides(kSwipeTierCustom, "FMS"));  // still a taken name
+}
+
+static void test_an_emptied_built_in_tier_is_skipped_by_vertical_swipes(void) {
+  set_tier(kSwipeTierBuiltin, kPages);
+  set_tier(kSwipeTierCustom, kNeutral);
+  swipe_tiers_set_excluded(0xFFFFFFFFu);
+  TEST_ASSERT_TRUE(key_eq(swipe_tiers_step_vertical("~", 1), "~"));
+  TEST_ASSERT_TRUE(key_eq(swipe_tiers_default_key(), "~"));
+}
+
+static void test_the_default_page_stays_while_nothing_else_can_be_shown(void) {
+  static const PageDescriptor kWithDefault[] = {{"Pre-Match", 8, 4, nullptr, 0},
+                                                {"FMS", 8, 4, nullptr, 0}};
+  set_tier(kSwipeTierBuiltin, kWithDefault);
+  swipe_tiers_set_excluded(swipe_tiers_exclusion_bit("Pre-Match") |
+                           swipe_tiers_exclusion_bit("FMS"));
+  TEST_ASSERT_EQUAL_size_t(1, swipe_tiers_target_count(kSwipeTierBuiltin));
+  TEST_ASSERT_TRUE(key_eq(swipe_tiers_default_key(), "Pre-Match"));
+  set_tier(kSwipeTierCameras, kNeutral);
+  TEST_ASSERT_EQUAL_size_t(0, swipe_tiers_target_count(kSwipeTierBuiltin));
+  TEST_ASSERT_TRUE(key_eq(swipe_tiers_default_key(), "~"));
+}
 
 static void test_next_from_first_navigable_page(void) {
   set_tier(kSwipeTierBuiltin, kPages);
@@ -608,6 +665,11 @@ static void test_a_zero_direction_gives_no_vertical_target(void) {
 
 int main(void) {
   UNITY_BEGIN();
+  RUN_TEST(test_an_excluded_page_is_not_found_counted_located_or_stepped_to);
+  RUN_TEST(test_only_visible_built_in_pages_have_an_exclusion_bit);
+  RUN_TEST(test_the_mask_leaves_other_tiers_alone);
+  RUN_TEST(test_an_emptied_built_in_tier_is_skipped_by_vertical_swipes);
+  RUN_TEST(test_the_default_page_stays_while_nothing_else_can_be_shown);
   RUN_TEST(test_next_from_first_navigable_page);
   RUN_TEST(test_next_wraps_around_at_end);
   RUN_TEST(test_prev_wraps_around_at_start);

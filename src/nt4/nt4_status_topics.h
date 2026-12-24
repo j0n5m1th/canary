@@ -1,13 +1,12 @@
-// The board's own /Canary/Status/* topics: the enum of what it publishes about itself, and the
-// two hooks its transport uses -- networktables_ws.c declares and publishes them,
-// pages/nt4_status_topics.cpp produces their values. Readers stay in
-// nt4/networktables_ws.h.
+// The board's own /Canary/Devices/<id>/Status/* topics: the enum of what it publishes about itself,
+// and the two hooks its transport uses -- networktables_ws.c declares and publishes them,
+// pages/nt4_status_topics.cpp produces their values. Readers stay in nt4/networktables_ws.h.
 #pragma once
 
 #include <stddef.h>
 #include <stdint.h>
 
-// What the board publishes about itself, under NT4_STATUS_TOPIC_PREFIX. Each is
+// What the board publishes about itself, under /Canary/Devices/<id>/Status/. Each is
 // declared on every connection and published once the clock is synced
 // (nt4/nt4_clock_sync.h), then again whenever nt4_status_topic_changed() says
 // its value moved. The values are produced on demand by nt4_status_topic_value()
@@ -16,7 +15,7 @@ typedef enum {
   NT4_STATUS_INFO = 0,      // "Info" (json): firmware, API and schema versions, board, limits
   NT4_STATUS_CURRENT_PAGE,  // "CurrentPage" (string): the key of the page actually on screen
   NT4_STATUS_PAGE_KEYS,     // "PageKeys" (string[]): every swipe-target page, in swipe order
-  NT4_STATUS_PAGES,         // "Pages" (json): each /Canary/Pages/<key>'s load result
+  NT4_STATUS_PAGES,         // "Pages" (json): each page definition topic's load result
   NT4_STATUS_TOPIC_COUNT
 } nt4_status_topic_t;
 

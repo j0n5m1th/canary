@@ -10,7 +10,6 @@ namespace {
 constexpr int32_t kSpinnerPx = 56;
 constexpr uint32_t kSpinnerPeriodMs = 1000;
 constexpr uint32_t kSpinnerArcDegrees = 270;
-constexpr const char *kHintText = "Long-press for System menu";
 
 lv_obj_t *make_plain(lv_obj_t *parent) {
   lv_obj_t *obj = lv_obj_create(parent);
@@ -97,7 +96,8 @@ LVConnectionSplash::LVConnectionSplash(lv_obj_t *parent, LVConnectionSplashProvi
   hint_ = lv_label_create(root_);
   lv_obj_add_style(hint_, &theme::text_secondary_style(), 0);
   lv_obj_set_style_text_font(hint_, &lv_font_montserrat_14, 0);
-  lv_label_set_text(hint_, kHintText);
+  lv_obj_set_style_text_align(hint_, LV_TEXT_ALIGN_CENTER, 0);
+  lv_label_set_text(hint_, "");  // poll() sets it (it names the board)
 
   apply_layout();  // (the real form is picked on the first layout pass, see on_size_changed())
   lv_obj_add_event_cb(root_, &LVConnectionSplash::on_size_changed, LV_EVENT_SIZE_CHANGED, this);
@@ -181,6 +181,10 @@ void LVConnectionSplash::show(const LVConnectionSplashModel &model) {
 
   fmt::attempt_line(model, text, sizeof(text));
   set_text_if_changed(attempt_, text);
+
+  char hint[fmt::kHintMax];
+  fmt::hint(model, stacked_, hint, sizeof(hint));
+  set_text_if_changed(hint_, hint);
 
   const size_t shown = fmt::row_count(model);
   for (size_t i = 0; i < kMaxRows; ++i) {

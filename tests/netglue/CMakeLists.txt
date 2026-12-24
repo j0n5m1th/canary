@@ -75,6 +75,7 @@ set(HUB_CLIENT_SOURCES
   ${HUB_SRC_DIR}/systemcore_diag_phonehome.cpp
   ${HUB_SRC_DIR}/systemcore_diag_hub_open.cpp
   ${HUB_SRC_DIR}/systemcore_diag_pkg_alert.cpp
+  ${SRC}/identity/device_identity.c
   ${HUB_SRC_DIR}/systemcore_diag_logging.cpp
   ${HUB_SRC_DIR}/systemcore_diag_protocol.c
   ${HUB_SRC_DIR}/systemcore_diag_protocol_announce.c
@@ -155,12 +156,27 @@ glue_add_test(test_log_fetch
 # log_triggers.cpp with a stubbed fetch, export entry, NT4 and Systemcore control client.
 glue_add_test(test_log_triggers
   SOURCES test_log_triggers.cpp ${SRC}/log_store/log_triggers.cpp ${SRC}/debug_log.c
+          ${SRC}/identity/device_identity.c
   LIBS lvgl)
+
+# Taking turns to save with the other Boards: log_turn.cpp against a stubbed NT4 client.
+glue_add_test(test_log_turn
+  SOURCES test_log_turn.cpp ${SRC}/log_store/log_turn.cpp ${SRC}/nt4/nt4_peers.c ${SRC}/identity/device_identity.c)
+
+# Whether this is the only Board: nt4_solo.c against a stubbed NT4 client.
+glue_add_test(test_nt4_solo
+  SOURCES test_nt4_solo.cpp ${SRC}/nt4/nt4_solo.c ${SRC}/nt4/nt4_peers.c ${SRC}/identity/device_identity.c)
 
 # The USB Ethernet glue: usb_netif.cpp with the fake TinyUSB and a
 # test-defined netif/ethernet_input; the rotation logic and the candidate table are the real ones.
 glue_add_test(test_usb_netif
-  SOURCES test_usb_netif.cpp ${SRC}/network/usb_netif.cpp ${SRC}/network/network_candidates.cpp)
+  SOURCES test_usb_netif.cpp ${SRC}/network/usb_netif.cpp ${SRC}/network/network_candidates.cpp
+          ${SRC}/identity/device_identity.c)
+
+# Which Board this is (several on one robot): the derived identity and the DHCP candidate's subnet.
+glue_add_test(test_device_identity
+  SOURCES test_device_identity.cpp ${SRC}/network/network_candidates.cpp
+          ${SRC}/identity/device_identity.c)
 
 # The UDP log queue: debug_log_udp.cpp with test-defined
 # debug_log_set_transport() and usb_netif_transmit_idle().

@@ -6,7 +6,7 @@ The reason is safety, not tidiness. A person physically touching an enabled robo
 
 Every new client that starts contact with the Systemcore goes through the one gate, so the policy has one enforcement point instead of a check at each call site. Telemetry the protocol already owes stays outside the lock: the main NetworkTables connection's subscribes, pongs and clock sync, the Hub client's subscribes and time pings, and the camera's MJPEG GETs.
 
-**Amended.** The lock used to hold back every NetworkTables value the Board published, including `/Canary/Status/*` and `/Canary/ActivePage`, while leaving touch on. That kept the robot from seeing the board's own status (`CurrentPage` stayed stale while the page changed) and left a person free to swipe, long-press and open menus on an enabled robot. Switching the touchscreen off is the stronger and simpler guard, and it makes the publish hold-back redundant.
+**Amended.** The lock used to hold back every NetworkTables value the Board published, including `/Canary/Status/*` and `/Canary/ActivePage` (now served only by a lone board, [ADR 0020](0020-several-boards-on-one-robot.md)), while leaving touch on. That kept the robot from seeing the board's own status (`CurrentPage` stayed stale while the page changed) and left a person free to swipe, long-press and open menus on an enabled robot. Switching the touchscreen off is the stronger and simpler guard, and it makes the publish hold-back redundant.
 
 **Where it lives.** The rule has one home, so its pieces cannot drift apart across unrelated modules (they once sat in the NetworkTables client and the display-power feed):
 

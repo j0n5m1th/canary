@@ -126,7 +126,7 @@ struct GridCell {
 // Without it a page uses one layout in both orientations.
 //
 // A hidden page is never a swipe target and has no page-indicator position: it is reached only by
-// name (/Canary/ActivePage, or the System menu for diagnostics). Built-in: diagnostics,
+// name (an ActivePage topic, or the System menu for diagnostics). Built-in: diagnostics,
 // SafeAreaCalib and Connecting.
 struct PageDescriptor {
   const char *key;  // Selector value matched against the active-page NT4

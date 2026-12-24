@@ -18,7 +18,12 @@ Built and host-tested, not yet run on hardware:
   with a real Driver Station and option list, and the auto selectable found and released.
 - **Systemcore status sources:** the Radio page against a real radio; the USB, I2C and Wi-Fi AP
   widgets and the package alert against a real Systemcore, including after it reboots.
-- **The `/Canary/Status/` topics** from a real NT4 client and `publish-page.py --status`, on a dev
+- **Two or more boards on one Systemcore** (ADR 0020): run with two, including five Systemcore
+  reboots with the boards staying powered. Not yet run: hot-plug, three or more boards, the radio
+  forwarding script (`scripts/systemcore/`) with a real radio, support bundles saved at once after a
+  match, USB port power, and a restart of only the robot code.
+- **Excluded built-in pages** from a real robot program, including excluding the page on screen.
+- **The `/Canary/Devices/<id>/Status/` topics** from a real NT4 client and `publish-page.py --status`, on a dev
   and a release image.
 - **Connecting page** in both orientations: spinner smoothness, loop-rate cost, the attempt counter
   against an unplugged cable and a Systemcore reboot.

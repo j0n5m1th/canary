@@ -92,16 +92,17 @@ This script is for prototyping against a live server. For a page that exists eve
 
 ### 5. Verify
 
-- `python scripts/publish-page.py --host <server-ip> --status` prints `/Canary/Status/Info`, `PageKeys`, `CurrentPage` and `Pages`: the page's key should be in `PageKeys`, `Pages` should say `"ok"` for it, and `CurrentPage` the key once it is on screen.
+- `python scripts/publish-page.py --host <server-ip> --status` prints, for each board, `/Canary/Devices/<ID>/Status/` `Info`, `PageKeys`, `CurrentPage` and `Pages`: the page's key should be in `PageKeys`, `Pages` should say `"ok"` for it, and `CurrentPage` the key once it is on screen.
 - A rejection says where and why (`widgets[1].landscape.size[0]: 9 > 8`); fix the file and republish under the same key (a page can be edited at any time).
-- Dev builds also log load events on `/Canary/Status/DebugLog` (`nt4-client.py watch /Canary/Status/DebugLog`).
+- Dev builds also log load events on `/Canary/Devices/<ID>/Status/DebugLog` (`nt4-client.py watch`).
 
 ## Gotchas
 
+- **Several boards on one robot**: `/Canary/Pages/<key>` and `/Canary/ActivePage` reach every one, and `/Canary/Status/*` is published only while there is one board. `publish-page.py --device <ID>` uses `/Canary/Devices/<ID>/...` and reaches one; the ID is on the board's diagnostics page, and `--status` lists every board (docs/nt4-api.md).
 - **Everything is required that docs/nt4-api.md says is required**: a missing `decimals` on a `numeric`, a missing `portrait` cell on a page with a portrait grid, a missing `label` are all errors, never defaults. `publish-page.py --check` names each one.
 - **Unknown or duplicate members are errors** (a typo like `"decimal"` is caught, not ignored).
 - **`can_status`, `canivore` and the presets take no `topic`; every other kind requires one.**
 - **A widget whose topic does not exist yet is fine**: the page shows, and the widget shows its "no data" state until the topic is announced. Nothing waits on a topic.
-- **A page that disappears while on screen** (the publisher stopped) is replaced locally and never overwrites `/Canary/ActivePage`; when the page comes back the board returns to it if that is still the requested page.
+- **A page that disappears while on screen** (the publisher stopped) is replaced locally and no `ActivePage` topic is overwritten; when the page comes back the board returns to it if that is still the requested page.
 - **A robot-code restart restarts the NT4 server on a Systemcore**, so pages published by the robot reappear a moment after reconnecting; identical pages cause no flicker. A page the robot no longer publishes is dropped after a short quiet period.
 - **Retained/persistent page topics** are never cleared by unannounce alone — publish `""` (or use `publish-page.py --remove`).

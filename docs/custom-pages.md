@@ -268,7 +268,8 @@ activePage.set("Shot");
 ## When a page does not show up
 
 The board answers every page you publish on the topic `/Canary/Status/Pages`. It holds one JSON
-text. A release firmware image has no other feedback, so this is the first place to look.
+text. With [several boards](#more-than-one-board), read each board's own
+`/Canary/Devices/<id>/Status/Pages`. A release firmware image has no other feedback, so this is the first place to look.
 
 <!-- fragment -->
 ```json
@@ -286,8 +287,8 @@ text. A release firmware image has no other feedback, so this is the first place
 
 To read it without writing code, run `python scripts/publish-page.py --host <ip> --status`, with
 the address of the NT4 server (`127.0.0.1` for a simulator on the same computer). It prints the
-board's `Info`, `PageKeys`, `CurrentPage` and `Pages`, which are written once the board is
-connected.
+`Info`, `PageKeys`, `CurrentPage` and `Pages` of each connected board, which are written once a board
+is connected.
 
 To have the robot code warn you on the Driver Station when the board rejects the page, read the
 status topic in `robotPeriodic`. These versions are the ones from [step
@@ -538,8 +539,8 @@ short.
 
 ## Other topics your robot can write
 
-These are plain NT4 string topics. Keep each publisher in a field and publish again whenever the
-robot program starts, because the board does not remember them.
+These are plain NT4 topics (strings, except the last). Keep each publisher in a field and publish
+again whenever the robot program starts, because the board does not remember them.
 
 - `/Canary/AccentColor` sets the theme's accent color, for example `#ff6600`. See [Accent
   color](nt4-api.md#accent-color).
@@ -548,6 +549,8 @@ robot program starts, because the board does not remember them.
   orientation](nt4-api.md#render-orientation).
 - `/Canary/ActivePage` picks the page on screen. See [Setting the active
   page](nt4-api.md#setting-the-active-page).
+- `/Canary/ExcludedPages` (string array) removes the built-in pages your team does not use. See
+  [Excluding built-in pages](nt4-api.md#excluding-built-in-pages).
 
 ```java
 private final StringPublisher accent = NetworkTableInstance.getDefault()
@@ -559,6 +562,42 @@ public Robot() {
 ```
 
 To remove a page while the robot program runs, set its publisher to the empty string `""`.
+
+## More than one board
+
+A board beside each mechanism can show that mechanism's own page. Publish every page as usual (each
+board loads all of them), then tell each board which one to show. A board's own topic overrides the
+common one. Keep the [Device IDs](nt4-api.md#device-id) as constants, so replacing a board is a
+one-line change. With several boards, read each one's status under `/Canary/Devices/<id>/Status/`.
+
+**Java**
+
+<!-- fragment -->
+```java
+private static final String INTAKE_CANARY = "3FA9C2";
+
+private final StringPublisher intakeScreen = NetworkTableInstance.getDefault()
+    .getStringTopic("/Canary/Devices/" + INTAKE_CANARY + "/ActivePage").publish();
+
+// in the Robot constructor, after publishing the "Intake" page:
+intakeScreen.set("Intake");
+```
+
+**Python (RobotPy)**
+
+<!-- fragment -->
+```python
+INTAKE_CANARY = "3FA9C2"
+
+# in __init__, after publishing the "Intake" page:
+topic = f"/Canary/Devices/{INTAKE_CANARY}/ActivePage"
+self.intake_screen = ntcore.NetworkTableInstance.get_default().get_string_topic(topic).publish()
+self.intake_screen.set("Intake")
+```
+
+To give one board a page the others do not load, publish it to
+`/Canary/Devices/<id>/Pages/<key>`. The rules are in [More than one
+Canary](nt4-api.md#more-than-one-canary).
 
 ## Editor help
 

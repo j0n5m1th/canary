@@ -13,6 +13,7 @@
 #include "cstr_copy.h"
 #include "diagnostics_uptime.h"
 #include "firmware_version.h"
+#include "identity/device_identity.h"
 #include "network/network_candidates.h"
 #include "nt4/networktables_ws.h"
 #include "pico/time.h"
@@ -57,7 +58,10 @@ bool diagnostics_provide_touch_status(char *out, size_t out_size) {
 // The two providers that read the networking state usb_netif.cpp owns, through its accessors (network_candidates.h).
 
 bool diagnostics_provide_usb_ip(char *out, size_t out_size) {
-  canary_netif_ip_text(out, out_size);
+  // The device ID first: it is how the robot program addresses this board (docs/nt4-api.md).
+  char ip[16];
+  canary_netif_ip_text(ip, sizeof(ip));
+  snprintf(out, out_size, "%s  %s", device_id(), ip);
   return true;
 }
 
@@ -68,7 +72,7 @@ bool diagnostics_provide_usb_ip(char *out, size_t out_size) {
 bool diagnostics_provide_network_diag(char *out, size_t out_size) {
   NetworkProbeState state;
   canary_network_state(&state);
-  const NetworkCandidate &candidate = kNetworkCandidates[state.index];
+  const NetworkCandidate &candidate = g_network_candidates[state.index];
   if (state.locked) {
     snprintf(out, out_size, "%s locked (#%lu)", candidate.label, (unsigned long)state.attempts);
     return true;

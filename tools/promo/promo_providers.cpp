@@ -28,7 +28,7 @@ namespace {
 
 std::map<std::string, std::string> &store() {
   static std::map<std::string, std::string> values = {
-      {"diag.usb_ip", "192.168.7.1"},
+      {"diag.usb_ip", "3FA9C2  172.28.5.1"},
       {"diag.nt4_status", "Idle"},
       {"diag.nt4_diagnostics", "F0 T0 B0 A0 V0 U0 E0 K0/256 S0/12"},
       {"diag.network", "dev-host-dhcp locked (#1)"},
@@ -173,8 +173,9 @@ static void promo_connection_splash_fetch(LVConnectionSplashModel *out) {
     out->attempt = 3;
     out->seconds_left = 0;
   }
+  std::snprintf(out->device_id, sizeof(out->device_id), "3FA9C2");
   const char *labels[3] = {"systemcore-usb0", "systemcore-usb1", "dev-host-dhcp"};
-  const char *ips[3] = {"172.27.0.1", "172.26.0.1", "192.168.7.2"};
+  const char *ips[3] = {"172.27.0.1", "172.26.0.1", "172.28.5.2"};
   for (int i = 0; i < 3; ++i) {
     out->candidates[i].label = labels[i];
     std::snprintf(out->candidates[i].ip, sizeof(out->candidates[i].ip), "%s", ips[i]);

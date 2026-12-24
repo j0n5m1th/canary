@@ -20,6 +20,10 @@ extern "C" {
 // What nt4_is_connected()/nt4_status() report.
 void drive_fake_set_connected(bool connected);
 
+// Whether this board is the only one: the real client writes the common ActivePage only then
+// (nt4_set_active_page()). True unless a test says otherwise.
+void drive_fake_set_alone(bool alone);
+
 // Distinct topic names in the (real) subscription set.
 size_t drive_fake_subscription_count(void);
 bool drive_fake_is_subscribed(const char *topic);

@@ -287,7 +287,7 @@ static void ws_on_open(void *ctx) {
                          "subscribe frame send failed")) {
     return;  // a fatal send failure closed the connection
   }
-  // The board's own publishers (the debug log, the active page, the status topics) and every
+  // The board's own publishers (the debug log, its own active page, its status topics) and every
   // still-live dynamic one are declared by declare_publishers(): a declaration doesn't survive a
   // reconnect any more than a subscription does, but the pool itself (and each widget's own pubuid
   // handle) is untouched by one.
@@ -721,6 +721,10 @@ bool nt4_get_updated_ms(const char *name, uint32_t *out_updated_ms) {
   return nt4_topics_get_updated_ms(name, out_updated_ms);
 }
 
+void nt4_forget_unannounced(const char *name) {
+  nt4_topics_drop_unannounced(name);
+}
+
 bool nt4_get_source_timestamp_us(const char *name, uint64_t *out_us) {
   return nt4_topics_get_source_timestamp_us(name, out_us);
 }
@@ -762,7 +766,7 @@ void nt4_poll(void) {
   ws_session_poll(&s_ws, time_us_32());
   if (s_state == NT4_OPEN) {
     if (g_nt4_publishers_busy) {
-      nt4_publishers_poll(now);
+      nt4_publishers_poll();
     }
 
     if (absolute_time_diff_us(now, s_diagnostics_log_at) <= 0) {

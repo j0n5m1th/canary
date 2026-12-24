@@ -1,5 +1,6 @@
 #include "network/usb_netif.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "uptime_ms.h"
@@ -16,6 +17,7 @@
 #include "netif/ethernet.h"
 #include "boot_trace.h"
 #include "debug_log.h"
+#include "identity/device_identity.h"
 #include "network/network_candidates.h"
 #include "network/network_rotation.h"
 
@@ -39,9 +41,11 @@ static uint32_t s_frame_drop_count = 0;
 static uint32_t s_rx_empty_frame_count = 0;
 static uint32_t s_rx_pbuf_alloc_failed_count = 0;
 
-uint8_t tud_network_mac_address[6] = {0x02, 0x02, 0x84, 0x6A, 0x96, 0x00};
+// The host end's MAC, set from the device identity at boot (boot_sequence.cpp): every Board has
+// its own, or a host with two of them could not tell them apart.
+uint8_t tud_network_mac_address[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x00};
 
-static const ip4_addr_t netmask = INIT_IP4(255, 255, 255, 0);
+static const ip4_addr_t netmask = NETWORK_LINK_NETMASK;
 
 // The candidates themselves are in network_candidates.h (flash).
 
@@ -139,8 +143,8 @@ void init_lwip(void) {
   memcpy(netif->hwaddr, tud_network_mac_address, sizeof(tud_network_mac_address));
   netif->hwaddr[5] ^= 0x01;
 
-  netif = netif_add(netif, &kNetworkCandidates[0].self_ip, &netmask,
-                    &kNetworkCandidates[0].server_ip, NULL, netif_init_cb, ethernet_input);
+  netif = netif_add(netif, &g_network_candidates[0].self_ip, &netmask,
+                    &g_network_candidates[0].server_ip, NULL, netif_init_cb, ethernet_input);
   if (netif == NULL) {
     debug_log_uart_printf("[main] netif_add failed\n");
     return;
@@ -169,15 +173,17 @@ bool dns_query_proc(const char *name, ip4_addr_t *addr) {
 static network_rotation::Rotation s_rotation(kNetworkCandidateCount);
 
 void apply_network_candidate(size_t index) {
-  const NetworkCandidate &candidate = kNetworkCandidates[index];
-  // The server IP doubles as the default gateway: the radio (10.TE.AM.1) is off the board's /24
+  const NetworkCandidate &candidate = g_network_candidates[index];
+  // The server IP doubles as the default gateway: the radio (10.TE.AM.1) is off the board's link
   // and only reachable through the Systemcore. On-subnet
   // traffic never consults the gateway.
   netif_set_addr(&netif_data, &candidate.self_ip, &netmask, &candidate.server_ip);
 
   char server_ip_text[IP4ADDR_STRLEN_MAX];
   ip4addr_ntoa_r(&candidate.server_ip, server_ip_text, sizeof(server_ip_text));
-  nt4_start(server_ip_text, 5810, "canary");
+  char client_name[sizeof("canary-") + DEVICE_ID_LEN];
+  snprintf(client_name, sizeof(client_name), "canary-%s", device_id());
+  nt4_start(server_ip_text, 5810, client_name);
   // Alerts come from the diagnostics hub, never TCP 1740 (the Driver Station's single slot, see
   // docs/internals/gotchas.md#tcp-port-1740-on-the-systemcore-is-the-driver-stations-with-one-slot-never-poll-or-probe-it).
 
@@ -191,7 +197,7 @@ void usb_netif_poll_rotation(void) {
   switch (s_rotation.poll(nt4_is_connected(), uptime_ms())) {
     case network_rotation::Step::kLocked:
       debug_log_uart_printf("[main] network candidate locked: %s\n",
-                            kNetworkCandidates[s_rotation.index()].label);
+                            g_network_candidates[s_rotation.index()].label);
       break;
     case network_rotation::Step::kAdvance:
       apply_network_candidate(s_rotation.next_index());
@@ -204,6 +210,7 @@ void usb_netif_poll_rotation(void) {
 // The "Connecting" page reads the rotation's state through this (network_candidates.h).
 void canary_network_state(NetworkProbeState *out) {
   out->locked = s_rotation.locked();
+  out->has_connected = s_rotation.has_connected();
   out->index = s_rotation.index();
   out->microseconds_left = static_cast<int64_t>(s_rotation.ms_left(uptime_ms())) * 1000;
   out->attempts = s_rotation.attempts();

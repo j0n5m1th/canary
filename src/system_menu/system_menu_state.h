@@ -367,6 +367,7 @@ public:
         break;
       case Phase::kSaving:
         percent_ = report.fetch_percent;
+        waiting_turn_ = report.fetch == log_fetch::Phase::kTurn;
         if (report.fetch == log_fetch::Phase::kDone) {
           phase_ = Phase::kSaved;
           since_ms_ = now_ms;
@@ -460,6 +461,9 @@ public:
       case Phase::kBootsel:
         return "Rebooting...";
       case Phase::kSaving:
+        if (waiting_turn_) {  // another Canary is saving (log_store/log_turn.h)
+          return "Waiting turn";
+        }
         std::snprintf(text_, sizeof(text_), "Saving %u%%", static_cast<unsigned>(percent_));
         return text_;
       case Phase::kSaved:
@@ -478,6 +482,7 @@ private:
     item_ = item;
     since_ms_ = now_ms;
     percent_ = 0;
+    waiting_turn_ = false;
     failure_msg_ = nullptr;
   }
 
@@ -492,6 +497,7 @@ private:
   uint32_t since_ms_ = 0;
   const char *failure_msg_ = nullptr;  // the failed phase's line (static)
   uint32_t percent_ = 0;
+  bool waiting_turn_ = false;
   mutable char text_[16] = {};
 };
 

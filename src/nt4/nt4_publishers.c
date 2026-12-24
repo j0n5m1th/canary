@@ -1,4 +1,4 @@
-// The publishing half of the NT4 client: the board's own publishers (the debug log, the active page and the
+// The publishing half of the NT4 client: the board's own publishers (the debug log, a lone board's plain topics and the
 // NT4_STATUS_* topics), the pool behind nt4_publish_*_start(), and everything that decides when a declaration or a
 // value may go out (the connection is open, the clock is synced, the send queue has room; the Robot-contact lock
 // does not hold values back: it drops touch input instead, ADR 0007). It runs once per page change
@@ -19,6 +19,7 @@
 
 #include "compiler_attrs.h"
 #include "debug_log.h"
+#include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
 #include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_clock_sync.h"
@@ -30,38 +31,39 @@
 #include "ws_session/ws_frame.h"
 #include "ws_session/ws_session.h"
 
-// Published so debug_log_line() messages are visible from any NT4 client without serial access.
-// The server keeps only the latest value; watch it live.
-#define NT4_DEBUG_LOG_TOPIC NT4_STATUS_TOPIC_PREFIX "DebugLog"
-// Arbitrary but distinct and < 128: send_string_value() writes a pubuid as a raw positive-fixint
-// byte. NT4_ACTIVE_PAGE_TOPIC is in networktables_ws.h (page_manager subscribes to it too).
+// Everything the board publishes on its own account is under its own /Canary/Devices/<id>/
+// (identity/device_identity.h), so several boards on one robot never write the same topic. A lone
+// board (nt4/nt4_solo.h) also serves the plain names a one-board robot program uses:
+// /Canary/Status/* and /Canary/ActivePage.
+// The debug log is published so debug_log_line() messages are visible from any NT4 client without
+// serial access. The server keeps only the latest value; watch it live.
+// Arbitrary but distinct and < 128: a pubuid is written as a raw positive-fixint byte.
 #define NT4_DEBUG_LOG_PUBUID 100
-#define NT4_ACTIVE_PAGE_PUBUID 101
-// The NT4_STATUS_* topics, in nt4_status_topic_t order: 102..105.
-#define NT4_STATUS_PUBUID_BASE 102
+// The NT4_STATUS_* topics, in nt4_status_topic_t order: 101..104.
+#define NT4_STATUS_PUBUID_BASE 101
+// The plain topics, in plain_topic() order: the debug log, the status topics, the active page.
+#define NT4_PLAIN_PUBUID_BASE 105
+#define NT4_PLAIN_COUNT (2 + NT4_STATUS_TOPIC_COUNT)
+#define NT4_PLAIN_ACTIVE_PAGE (1 + NT4_STATUS_TOPIC_COUNT)  // its index among them
 // Runtime publishers (nt4_publish_*_start()) take pubuids from this range, sized by
 // NT4_DYNAMIC_PUBLISHER_MAX; still < 128 for the positive-fixint encoding.
-#define NT4_DYNAMIC_PUBLISHER_PUBUID_BASE 110
-// Wait after connecting before initializing NT4_ACTIVE_PAGE_TOPIC to "": long enough for an
-// existing value's announce and value to arrive first, short enough that an unset one still
-// initializes quickly.
-#define NT4_ACTIVE_PAGE_INIT_DELAY_MS 500
+#define NT4_DYNAMIC_PUBLISHER_PUBUID_BASE (NT4_PLAIN_PUBUID_BASE + NT4_PLAIN_COUNT)
 
 // The NT4_STATUS_* topics (nt4/nt4_status_topics.h), in nt4_status_topic_t order.
-static const char *const kStatusTopicNames[NT4_STATUS_TOPIC_COUNT] = {
-    NT4_STATUS_TOPIC_PREFIX "Info", NT4_STATUS_TOPIC_PREFIX "CurrentPage",
-    NT4_STATUS_TOPIC_PREFIX "PageKeys", NT4_STATUS_TOPIC_PREFIX "Pages"};
+static const device_topic_t kStatusTopics[NT4_STATUS_TOPIC_COUNT] = {
+    DEVICE_TOPIC_STATUS_INFO, DEVICE_TOPIC_STATUS_CURRENT_PAGE, DEVICE_TOPIC_STATUS_PAGE_KEYS,
+    DEVICE_TOPIC_STATUS_PAGES};
 static const char *const kStatusTopicTypes[NT4_STATUS_TOPIC_COUNT] = {"json", "string", "string[]",
                                                                       "json"};
 // Bit (1 << topic): publish its current value on the next chance.
 static uint8_t s_status_dirty;
 
-// See NT4_ACTIVE_PAGE_INIT_DELAY_MS: true from the moment a connection
-// opens until nt4_poll() has decided whether to initialize
-// NT4_ACTIVE_PAGE_TOPIC, so that decision happens exactly once per
-// connection.
-static bool s_active_page_init_pending;
-static absolute_time_t s_active_page_init_at;
+// Whether the plain topics are wanted (nt4_set_plain_topics()), and which are declared on this
+// connection, one bit per plain topic.
+static bool s_plain_wanted;
+static uint32_t s_plain_declared;
+// A lone board's ActivePage gets a value once, as it is declared, if nothing has given it one.
+static bool s_plain_page_pending;
 
 // Pool behind nt4_publish_bool/string/double_start(), indexed by pubuid minus
 // NT4_DYNAMIC_PUBLISHER_PUBUID_BASE. `type` says how a slot is declared (send_publish_dynamic_topic())
@@ -81,14 +83,14 @@ typedef struct {
 } dynamic_bool_publisher_t;
 static dynamic_bool_publisher_t s_dynamic_bool_publishers[NT4_DYNAMIC_PUBLISHER_MAX];
 
-// The fixed publishers: bit 0 the debug log, bit 1 the active page, then the status topics. A bit is
-// set once that declaration went out (or can never go out); a release image has no debug log.
-#define NT4_FIXED_PUBLISHERS (2 + NT4_STATUS_TOPIC_COUNT)
+// The fixed publishers: bit 0 the debug log, then the status topics. A bit is set once that
+// declaration went out (or can never go out); a release image has no debug log.
+#define NT4_FIXED_PUBLISHERS (1 + NT4_STATUS_TOPIC_COUNT)
 static uint32_t s_fixed_done;
 static absolute_time_t s_publisher_retry_at;
 #define FIXED_DECLARED() nt4_pub_complete(s_fixed_done, NT4_FIXED_PUBLISHERS)
-_Static_assert(NT4_ACTIVE_PAGE_PUBUID == NT4_DEBUG_LOG_PUBUID + 1 &&
-                   NT4_STATUS_PUBUID_BASE == NT4_DEBUG_LOG_PUBUID + 2,
+_Static_assert(NT4_STATUS_PUBUID_BASE == NT4_DEBUG_LOG_PUBUID + 1 &&
+                   NT4_PLAIN_PUBUID_BASE == NT4_DEBUG_LOG_PUBUID + NT4_FIXED_PUBLISHERS,
                "send_fixed_publisher() derives the pubuid from the bit");
 // The send paths write pubuids as msgpack positive fixints -- a raw (uint8_t)
 // cast with no room check (send_publish_typed_topic(), send_publish_dynamic_
@@ -104,7 +106,7 @@ static bool s_publisher_work;
 // nt4_publishers_poll() only when it has something to do, not once per pass for nothing. Set wherever work
 // becomes owed; recomputed at the end of every nt4_publishers_poll().
 bool g_nt4_publishers_busy;
-#define PUBLISHERS_IDLE() (!s_publisher_work && !s_active_page_init_pending && s_status_dirty == 0)
+#define PUBLISHERS_IDLE() (!s_publisher_work && !s_plain_page_pending && s_status_dirty == 0)
 
 static void owe_work(void) {
   s_publisher_work = true;
@@ -165,7 +167,7 @@ static record_result_t send_record(uint32_t pubuid, value_writer_t write_value, 
 
   // [pubuid, timestamp, type, value] as a msgpack fixarray of 4. pubuid
   // is < 128 by construction (see NT4_DEBUG_LOG_PUBUID/
-  // NT4_ACTIVE_PAGE_PUBUID/NT4_DYNAMIC_PUBLISHER_PUBUID_BASE), written
+  // NT4_PLAIN_PUBUID_BASE/NT4_DYNAMIC_PUBLISHER_PUBUID_BASE), written
   // directly as a positive fixint (a fixint IS just the literal byte); the
   // type codes used here are fixints too. timestamp must NOT be the literal
   // fixint 0 -- see nt4_transport_timestamp_us()'s own comment for why.
@@ -226,9 +228,11 @@ static void publish_status_topics(void) {
     return;
   }
   for (unsigned t = 0; t < NT4_STATUS_TOPIC_COUNT; ++t) {
+    const void *which = (const void *)(uintptr_t)t;
     if ((s_status_dirty & (1u << t)) != 0 &&
-        send_record(NT4_STATUS_PUBUID_BASE + t, write_status_topic, (const void *)(uintptr_t)t) !=
-            RECORD_FAILED) {
+        send_record(NT4_STATUS_PUBUID_BASE + t, write_status_topic, which) != RECORD_FAILED &&
+        ((s_plain_declared & (1u << (1 + t))) == 0 ||
+         send_record(NT4_PLAIN_PUBUID_BASE + 1 + t, write_status_topic, which) != RECORD_FAILED)) {
       s_status_dirty = (uint8_t)(s_status_dirty & ~(1u << t));
     }
   }
@@ -320,17 +324,53 @@ static nt4_pub_result_t send_unpublish(uint32_t pubuid) {
   return publish_outcome(fits ? nt4_transport_send_ws_text(payload) : ERR_VAL, "unpublish");
 }
 
-// One fixed publisher's declaration (see s_fixed_done for the bit order). Declaring is safe whether
-// or not the topic has a value; the active page is only initialized later
-// (NT4_ACTIVE_PAGE_INIT_DELAY_MS).
+// One fixed publisher's declaration (see s_fixed_done for the bit order).
 static nt4_pub_result_t send_fixed_publisher(unsigned bit) {
-  const char *topic = bit == 0 ? NT4_DEBUG_LOG_TOPIC : NT4_ACTIVE_PAGE_TOPIC;
-  const char *type = "string";
-  if (bit >= 2) {
-    topic = kStatusTopicNames[bit - 2];
-    type = kStatusTopicTypes[bit - 2];
-  }
+  const char *topic =
+      device_topic(bit == 0 ? DEVICE_TOPIC_STATUS_DEBUG_LOG : kStatusTopics[bit - 1]);
+  const char *type = bit == 0 ? "string" : kStatusTopicTypes[bit - 1];
   return send_publish_typed_topic(topic, NT4_DEBUG_LOG_PUBUID + bit, type);
+}
+
+static const char *plain_topic(unsigned i) {
+  static const char *const kStatus[NT4_STATUS_TOPIC_COUNT] = {
+      "/Canary/Status/Info", "/Canary/Status/CurrentPage", "/Canary/Status/PageKeys",
+      "/Canary/Status/Pages"};
+  if (i == NT4_PLAIN_ACTIVE_PAGE) {
+    return NT4_ACTIVE_PAGE_TOPIC;
+  }
+#if !CANARY_RELEASE
+  if (i == 0) {
+    return "/Canary/Status/DebugLog";
+  }
+#endif
+  return i == 0 ? NULL : kStatus[i - 1];
+}
+
+// Declares or withdraws the plain topics to match s_plain_wanted. True if a send must be retried.
+static bool declare_plain_topics(void) {
+  bool retry = false;
+  for (unsigned i = 0; i < NT4_PLAIN_COUNT; ++i) {
+    const bool declared = (s_plain_declared & (1u << i)) != 0;
+    if (declared == s_plain_wanted || plain_topic(i) == NULL) {
+      continue;
+    }
+    const nt4_pub_result_t result =
+        declared ? send_unpublish(NT4_PLAIN_PUBUID_BASE + i)
+                 : send_publish_typed_topic(
+                       plain_topic(i), NT4_PLAIN_PUBUID_BASE + i,
+                       i == 0 || i == NT4_PLAIN_ACTIVE_PAGE ? "string" : kStatusTopicTypes[i - 1]);
+    if (!nt4_pub_settled(result)) {
+      retry = true;
+      continue;
+    }
+    s_plain_declared ^= 1u << i;
+    if (!declared) {
+      s_status_dirty = (uint8_t)((1u << NT4_STATUS_TOPIC_COUNT) - 1);
+      s_plain_page_pending |= i == NT4_PLAIN_ACTIVE_PAGE;
+    }
+  }
+  return retry;
 }
 
 // Puts on the wire every publisher declaration (and release) that is owed, unless the board is
@@ -344,6 +384,7 @@ static void declare_publishers(void) {
   s_publisher_work = false;
 
   bool retry = nt4_pub_declare(&s_fixed_done, NT4_FIXED_PUBLISHERS, send_fixed_publisher);
+  retry |= declare_plain_topics();
   for (size_t i = 0; i < NT4_DYNAMIC_PUBLISHER_MAX; ++i) {
     dynamic_bool_publisher_t *slot = &s_dynamic_bool_publishers[i];
     const uint32_t pubuid = NT4_DYNAMIC_PUBLISHER_PUBUID_BASE + (uint32_t)i;
@@ -363,21 +404,18 @@ static void declare_publishers(void) {
 }
 
 void nt4_set_active_page(const char *key) {
-  if (key == NULL) {
+  // Only a lone board writes the common ActivePage; with more than one, a swipe stays on its own
+  // screen (pages/page_request.h).
+  if (key == NULL || (s_plain_declared & (1u << NT4_PLAIN_ACTIVE_PAGE)) == 0) {
     return;
   }
-  // Reuses the same publisher (NT4_ACTIVE_PAGE_PUBUID) declared on
-  // connect (see ws_on_open()'s send_publish_typed_topic() call and
-  // NT4_ACTIVE_PAGE_INIT_DELAY_MS's comment) -- send_string_value() is
-  // itself a no-op while not connected, matching every other publish
-  // path in this file.
-  if (!send_string_value(NT4_ACTIVE_PAGE_PUBUID, key)) {
+  if (!send_string_value(NT4_PLAIN_PUBUID_BASE + NT4_PLAIN_ACTIVE_PAGE, key)) {
     debug_log_linef("[NT4] active-page value send failed for '%s' (state=%d)", key,
                     (int)nt4_state());
     return;
   }
   // ntcore never echoes a client's own value back, so mirror it locally: otherwise page_manager
-  // would read a stale copy of NT4_ACTIVE_PAGE_TOPIC (NT4-CONN-005 in docs/internals/behavior.md).
+  // would read a stale copy of the topic (NT4-CONN-005 in docs/internals/behavior.md).
   nt4_topics_set_string_local(NT4_ACTIVE_PAGE_TOPIC, "string", key);
 }
 
@@ -495,43 +533,70 @@ void nt4_publish_double_stop(uint32_t pubuid) {
   stop_dynamic_publisher(pubuid, NT4_VALUE_DOUBLE);
 }
 
+// --- the other Boards' topic names ---------------------------------------------------------------
+
+// Beside the main and page subscriptions (nt4/nt4_subscriptions.h): names only, so it costs no
+// values, and it is not one of the counted set.
+#define NT4_DEVICES_SUBUID 3
+
+static bool s_watching_devices;
+
+bool nt4_watch_devices(void) {
+  if (s_watching_devices || !nt4_transport_open()) {
+    return s_watching_devices;
+  }
+  static const char *const kTopics[] = {DEVICE_TOPIC_ROOT};
+  char payload[160];
+  const size_t len = nt4_subscribe_payload_build(kTopics, 1, NT4_DEVICES_SUBUID,
+                                                 "{\"prefix\":true,\"topicsonly\":true}", payload,
+                                                 sizeof(payload));
+  s_watching_devices = len != 0 && nt4_transport_send_ws_text(payload) == ERR_OK;
+  return s_watching_devices;
+}
+
+void nt4_set_plain_topics(bool on) {
+  s_plain_wanted = on;
+  s_plain_page_pending &= on;
+  owe_work();
+  declare_publishers();
+}
+
 // --- called by the transport -------------------------------------------------------------------------
 
 // The connection is gone.
 void nt4_publishers_session_reset(void) {
   s_publisher_retry_at = get_absolute_time();
-  s_active_page_init_pending = false;
+  s_plain_page_pending = false;
 }
 
 // The upgrade finished: every publisher is declared again (a declaration doesn't survive a reconnect), and
 // every status topic goes out again.
 void nt4_publishers_session_opened(void) {
+  s_watching_devices = false;  // a new session has none of the last one's subscriptions
   s_fixed_done = CANARY_RELEASE ? 1u : 0u;
   for (size_t i = 0; i < NT4_DYNAMIC_PUBLISHER_MAX; ++i) {
     s_dynamic_bool_publishers[i].declared = false;
     s_dynamic_bool_publishers[i].unpublish_pending = false;  // the old connection took them with it
   }
   s_status_dirty = (uint8_t)((1u << NT4_STATUS_TOPIC_COUNT) - 1);
-  s_active_page_init_pending = true;
-  s_active_page_init_at = make_timeout_time_ms(NT4_ACTIVE_PAGE_INIT_DELAY_MS);
+  s_plain_wanted = false;  // until nt4_solo.c has listened again
+  s_plain_declared = 0;
+  s_plain_page_pending = false;
   owe_work();
   declare_publishers();
 }
 
 // Called by nt4_poll() on every pass while the connection is open.
-void nt4_publishers_poll(absolute_time_t now) {
+void nt4_publishers_poll(void) {
   declare_publishers();
 
-  // Not before the publishers are declared: that leaves the decision (and the init) for later.
-  if (s_active_page_init_pending && FIXED_DECLARED() &&
-      absolute_time_diff_us(now, s_active_page_init_at) <= 0) {
-    s_active_page_init_pending = false;
-    // Initialize only if nothing (a controlling app, or the server re-delivering a pre-reconnect
-    // value) has set the topic by now, see NT4_ACTIVE_PAGE_INIT_DELAY_MS. Mirrored locally, as in
-    // nt4_set_active_page(): the server never echoes a client's own value back.
-    if (!nt4_topics_has_value(NT4_ACTIVE_PAGE_TOPIC) &&
-        send_string_value(NT4_ACTIVE_PAGE_PUBUID, "")) {
-      nt4_topics_set_string_local(NT4_ACTIVE_PAGE_TOPIC, "string", "");
+  // A value for a lone board's ActivePage, so that clients can see and edit the topic before any
+  // swipe. Not over one a robot program has written (it has arrived by now: the board listened for
+  // NT4_SOLO_SETTLE_MS first).
+  if (s_plain_page_pending && FIXED_DECLARED()) {
+    s_plain_page_pending = false;
+    if (!nt4_topics_has_value(NT4_ACTIVE_PAGE_TOPIC)) {
+      nt4_set_active_page("");
     }
   }
 
@@ -541,5 +606,8 @@ void nt4_publishers_poll(absolute_time_t now) {
 
 // The debug_log_line() primary sink: a no-op while not connected.
 bool nt4_publishers_debug_log(const char *message) {
+  if ((s_plain_declared & 1u) != 0) {
+    (void)send_string_value(NT4_PLAIN_PUBUID_BASE, message);
+  }
   return send_string_value(NT4_DEBUG_LOG_PUBUID, message);
 }

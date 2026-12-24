@@ -26,7 +26,8 @@ bool dns_query_proc(const char *name, ip4_addr_t *addr);
 // Applies candidate `index` to the netif and (re)starts the NT4 client against its server.
 void apply_network_candidate(size_t index);
 
-// One step of the rotation through the candidates: locks on a connection, else advances.
+// One step of the rotation through the candidates: locks on a connection, else advances when due
+// (network_rotation.h).
 void usb_netif_poll_rotation(void);
 
 // Hands queued outgoing frames to TinyUSB while its transmit buffer is free. Main-loop context

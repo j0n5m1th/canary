@@ -8,7 +8,7 @@ Detail behind the Debug log section of
 ## Live debug log (UDP)
 
 Dev builds only. A release build (`CANARY_RELEASE`) compiles the log out: it sends no UDP lines and
-publishes nothing on `/Canary/Status/DebugLog`.
+publishes nothing on `/Canary/Devices/<id>/Status/DebugLog`.
 
 `src/debug_log.{h,c}` formats lines and `src/debug_log_udp.cpp` sends them as UDP datagrams. The log
 is live from early in boot, right after the USB network interface comes up, and works whether NT4 is
@@ -33,7 +33,7 @@ UART (TX on GP0, RX on GP1) is still the only option before the network interfac
   candidate is applied, so the capture host must be that host. Unicast, not broadcast: a bridged or
   forwarding host cannot pass it on.
 - **Two channels.** `debug_log_line()` and `debug_log_linef()` are always on, go to UART, UDP and
-  the `/Canary/Status/DebugLog` topic, and carry low-frequency events (connect, close, retry, page
+  the `/Canary/Devices/<id>/Status/DebugLog` topic, and carry low-frequency events (connect, close, retry, page
   changes, custom-page results, parse failures). `debug_log_trace_linef()` goes to the UDP queue
   only and never touches UART, so it is safe for high-rate data. The `DEBUG_LOG_TRACE(...)` macro
   also gates the chatty per-frame protocol trace behind `-DDEBUG_LOG_VERBOSE=1`, off by default. The
@@ -88,10 +88,10 @@ The hidden `diagnostics` page (open it from the System menu) shows these rows, u
 | --- | --- |
 | Firmware | The version line, for example `v0.7.3 (a1b2c3d)`, with a `-dev` suffix on a dev build. |
 | Uptime | Time since boot: `41s`, `7m 12s`, `2h 05m`, `3d 4h`. |
-| RP USB IP | The board's current address, which follows the active network candidate. |
+| ID / USB IP | Device ID, then the board's current address, which follows the active network candidate. |
 | NT4 Status | `Idle`, `Connecting`, `Waiting HTTP`, `Connected` or `Retrying`. |
 | NT4 Diagnostics | The counter string, below. |
-| Network | The active candidate, whether it is locked or still probing, how many have been tried, and a countdown to the next rotation. |
+| Network | The active candidate, whether it is locked (connected, or only just dropped: `network_rotation.h`) or still probing, how many have been tried, and, while probing, a countdown to the next one. |
 | Alerts Status | The Systemcore alerts feed's state. |
 
 **NT4 Diagnostics counters:** `F<frames> T<text> B<binary> A<announcements> V<values applied>
@@ -107,11 +107,12 @@ full> S<subscriptions>/<capacity>`.
 - `X` should be 0. A server `unannounce` frees its topic's slot, so a nonzero `X` with `K` at
   capacity means more topics were live than the table holds, and some topic can never update.
 - `S` counts distinct subscribed names. The set is refcounted, so FMS's four `ControlWord` boxes are
-  one entry. It is 3 while idle, and 3 plus the page's distinct topics once connected. Custom-page
+  one entry. The permanent ones are always counted
+  (`src/nt4/nt4_subscriptions.h` lists them), and the page on screen adds its distinct topics. Custom-page
   topic probes are separate and do not count.
 - If `U` keeps climbing while a topic you expect does not update, check the raw-value dumps in the
-  UDP log and `/Canary/Status/DebugLog` for what is arriving.
-- The same string is mirrored to `/Canary/Status/DebugLog` every 5 s while connected.
+  UDP log and `/Canary/Devices/<id>/Status/DebugLog` for what is arriving.
+- The same string is mirrored to `/Canary/Devices/<id>/Status/DebugLog` every 5 s while connected.
 
 `src/board/board.h` also declares `canary_board_diagnostics_orientation()` and
 `canary_board_diagnostics_touch_status()`. They are implemented per board and wired through

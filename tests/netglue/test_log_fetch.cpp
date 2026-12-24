@@ -18,6 +18,7 @@
 #include "log_store/log_fetch.h"
 #include "log_store/log_sink.h"
 #include "log_store/log_store.h"
+#include "log_store/log_turn.h"
 #include "nt4/networktables_ws.h"
 #include "unity.h"
 
@@ -50,6 +51,23 @@ static Sink s_sink;
 static bool s_keeps_awake;
 static bool s_on_sd;  // a card in the slot: the fetch asks for the robot log list first
 static const char *s_server_ip;
+
+// The turn (log_turn.cpp has its own test): granted unless a test holds it back.
+static bool s_turn_free;
+static unsigned s_claims;
+static bool s_claimed;
+namespace log_turn {
+void claim(uint32_t) {
+  ++s_claims;
+  s_claimed = true;
+}
+bool granted(uint32_t) {
+  return s_claimed && s_turn_free;
+}
+void release() {
+  s_claimed = false;
+}
+}  // namespace log_turn
 static void sink_reset(void) {
   s_sink.enabled = true;
   s_on_sd = false;
@@ -137,6 +155,13 @@ static void poll(void) {
   log_fetch_poll();
 }
 
+// A fetch that starts, and the main loop's next pass: with the turn free (the default here) that
+// pass sends the first request.
+static void start_ok(void) {
+  TEST_ASSERT_EQUAL_INT((int)Failure::kOk, (int)log_fetch_start());
+  poll();
+}
+
 static std::vector<uint8_t> make_body(size_t n) {
   std::vector<uint8_t> b(n);
   for (size_t i = 0; i < n; ++i) {
@@ -169,6 +194,8 @@ static void world_reset(void) {
   sink_reset();
   robot_contact::detail::g_locked = false;
   s_keeps_awake = false;
+  s_turn_free = true;
+  s_claims = 0;
   log_fetch_set_camera_busy_probe(&camera_busy_probe);
   s_server_ip = SERVER_IP_TEXT;
 }
@@ -208,7 +235,7 @@ static void answer_exchange(const char *expected_request_prefix, const char *bod
 
 // Runs a fetch up to the point where the download request has been sent: returns that pcb.
 static struct tcp_pcb *start_download(uint32_t size) {
-  TEST_ASSERT_EQUAL_INT((int)Failure::kOk, (int)log_fetch_start());
+  start_ok();
   answer_exchange("POST /api/support/generate", kJobReply);
   TEST_ASSERT_EQUAL_INT(Phase::kWaiting, (int)log_fetch_phase());
   fake_clock_advance_ms(log_fetch::kStatusPollMs);
@@ -300,7 +327,7 @@ static void test_the_small_replies_are_accepted_in_any_segment_size(void) {
     snprintf(msg, sizeof msg, "segment size %u", (unsigned)segment);
     world_reset();
     s_on_sd = true;
-    TEST_ASSERT_EQUAL_INT((int)Failure::kOk, (int)log_fetch_start());
+    start_ok();
     answer_exchange("GET /api/support/robotlogs", kRobotLogList, segment);
     poll();
     answer_exchange("POST /api/support/generate", kJobReply, segment);
@@ -366,7 +393,7 @@ static void test_a_start_refused_on_the_spot_returns_the_reason_from_the_call_it
 }
 
 static void test_a_start_while_one_runs_returns_already_running_and_leaves_the_first_alone(void) {
-  TEST_ASSERT_EQUAL_INT((int)Failure::kOk, (int)log_fetch_start());
+  start_ok();
   TEST_ASSERT_EQUAL_INT(Phase::kGenerating, (int)log_fetch_phase());
   struct tcp_pcb *pcb = fake_tcp_last_pcb();
   TEST_ASSERT_NOT_NULL(pcb);
@@ -715,7 +742,7 @@ static void test_a_whole_bundle_arrives_intact_through_the_refusals(void) {
 // the pcb's queue and lwIP's timers deliver them, so the fetch continues (the request goes
 // through the shared tcp_queue_request(), network/tcp_queue.h).
 static void test_a_transient_output_error_on_a_request_does_not_fail_the_fetch(void) {
-  TEST_ASSERT_EQUAL_INT((int)Failure::kOk, (int)log_fetch_start());
+  start_ok();
   answer_exchange("POST /api/support/generate", kJobReply);
   TEST_ASSERT_EQUAL_INT(Phase::kWaiting, (int)log_fetch_phase());
   fake_clock_advance_ms(log_fetch::kStatusPollMs);
@@ -750,8 +777,50 @@ static void test_a_transient_output_error_on_a_request_does_not_fail_the_fetch(v
   assert_bundle_saved(body);
 }
 
+// Two Canaries asking at once lose one bundle (the service holds one job), so a fetch waits its turn.
+static void test_nothing_is_asked_of_the_systemcore_until_it_is_this_boards_turn(void) {
+  s_turn_free = false;
+  start_ok();
+  TEST_ASSERT_EQUAL_UINT(1, s_claims);
+  for (int i = 0; i < 100; ++i) {
+    fake_clock_advance_ms(1000);  // far past the generate time limit, which has not started
+    poll();
+  }
+  TEST_ASSERT_EQUAL_INT(Phase::kTurn, (int)log_fetch_phase());
+  TEST_ASSERT_NULL(fake_tcp_last_pcb());
+  s_turn_free = true;
+  poll();
+  TEST_ASSERT_EQUAL_INT(Phase::kGenerating, (int)log_fetch_phase());
+  answer_exchange("POST /api/support/generate", kJobReply);
+  TEST_ASSERT_EQUAL_INT(Phase::kWaiting, (int)log_fetch_phase());
+  TEST_ASSERT_TRUE(s_claimed);
+}
+
+static void test_the_turn_is_given_up_however_the_fetch_ends(void) {
+  start_ok();
+  poll();
+  robot_contact::detail::g_locked = true;
+  poll();  // fails
+  poll();
+  TEST_ASSERT_FALSE(s_claimed);
+}
+
+static void test_a_turn_that_never_comes_fails_the_fetch(void) {
+  s_turn_free = false;
+  start_ok();
+  fake_clock_advance_ms(log_fetch::kTurnTimeoutMs);
+  poll();
+  assert_failed(Failure::kOtherSaving);
+  poll();
+  TEST_ASSERT_FALSE(s_claimed);
+  TEST_ASSERT_NULL(fake_tcp_last_pcb());
+}
+
 int main(void) {
   UNITY_BEGIN();
+  RUN_TEST(test_nothing_is_asked_of_the_systemcore_until_it_is_this_boards_turn);
+  RUN_TEST(test_the_turn_is_given_up_however_the_fetch_ends);
+  RUN_TEST(test_a_turn_that_never_comes_fails_the_fetch);
   RUN_TEST(test_the_small_replies_are_accepted_in_any_segment_size);
   RUN_TEST(test_a_start_refused_on_the_spot_returns_the_reason_from_the_call_itself);
   RUN_TEST(test_a_start_while_one_runs_returns_already_running_and_leaves_the_first_alone);

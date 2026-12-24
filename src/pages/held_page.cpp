@@ -1,5 +1,6 @@
 #include <cstring>
 
+#include "pages/page_request.h"
 #include "cstr_copy.h"
 #include "nt4/networktables_ws.h"
 #include "pages/active_page_decision.h"
@@ -35,8 +36,8 @@ void page_manager_leave_diagnostics() {
   }
   const bool connected = nt4_is_connected();
   char requested[PAGE_KEY_BUFFER_SIZE] = {};
-  const bool has_request =
-      connected && nt4_get_string(PAGE_MANAGER_ACTIVE_PAGE_TOPIC, requested, sizeof(requested));
+  PageRequestRefs refs = {};
+  const bool has_request = connected && page_request_get(refs, requested, sizeof(requested));
   const ActivePageLeaveCandidates candidates =
       active_page_leave_candidates(connected, s_return_key, has_request ? requested : nullptr);
   // The candidates borrow s_return_key, so it is cleared only once one has been chosen.

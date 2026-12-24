@@ -3,7 +3,8 @@
 physical BOOTSEL button press.
 
 Publishes /Canary/BootselMode = true (see docs/nt4-api.md's "Remote BOOTSEL
-entry" section) just long enough for the board to notice and reboot, waits
+entry" section; with several boards, --device ID publishes
+/Canary/Devices/<ID>/BootselMode so only that one reboots) just long enough for the board to notice and reboot, waits
 for the BOOTSEL mass-storage drive to actually mount (its volume label is
 chip-dependent -- see bootsel_drive.py's BOOTSEL_VOLUME_LABELS, checked here
 via find_rpi_rp2_drive() -- not always "RPI-RP2"), then un-publishes the
@@ -23,8 +24,12 @@ src/bootsel/bootsel_trigger.h) and can currently reach the NT4 server given as
 --host. If the board isn't connected yet, or is running older firmware
 without this feature, fall back to holding the physical BOOTSEL button.
 
+Without --device the common topic is used, which reboots every board on the server: with more than
+one there, the script refuses and lists their IDs unless --all is given.
+
 Example:
-  python scripts/trigger-bootsel.py --host 192.168.7.1
+  python scripts/trigger-bootsel.py --host 127.0.0.1
+  python scripts/trigger-bootsel.py --host 127.0.0.1 --device 3FA9C2
   python scripts/flash-bootsel.py
 """
 
@@ -39,6 +44,7 @@ ntcore = require_ntcore()
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bootsel_drive import find_rpi_rp2_drive
+from canary_devices import device_topic, find_devices, parse_device_id
 
 TOPIC = "/Canary/BootselMode"
 DEFAULT_PORT = 5810
@@ -69,6 +75,9 @@ def parse_args():
         default=15.0,
         help="Seconds to wait for the BOOTSEL drive to mount after publishing true (default: 15)",
     )
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--device", type=parse_device_id, metavar="ID", help="reboot this board only")
+    which.add_argument("--all", action="store_true", help="reboot every board on the server (one drive each)")
     return parser.parse_args()
 
 
@@ -94,10 +103,29 @@ def main():
     while time.time() < sync_deadline and inst.getServerTimeOffset() is None:
         time.sleep(0.05)
 
+    topic = TOPIC
+    if args.device:
+        topic = device_topic(args.device, "BootselMode")
+        found = find_devices(ntcore, inst)
+        if args.device not in found:
+            print(
+                f"WARNING: no board {args.device} is reporting (found: {', '.join(found) or 'none'})", file=sys.stderr
+            )
+    elif not args.all:
+        found = find_devices(ntcore, inst)
+        if len(found) > 1:
+            print(
+                f"ERROR: {len(found)} boards on this server: {', '.join(found)}. "
+                "Give --device ID, or --all to reboot every one.",
+                file=sys.stderr,
+            )
+            inst.stopClient()
+            return 1
+
     # A plain publisher, not getEntry(): an entry also subscribes, and with a stale value already
     # on the server its later set(True) after set(False) was observed to be dropped, so the
     # board never saw the false-then-true.
-    entry = inst.getBooleanTopic(TOPIC).publish()
+    entry = inst.getBooleanTopic(topic).publish()
     try:
         # The board ignores a `true` that was already on the server when it connected (a
         # stale one left by a crashed client would otherwise boot-loop it into BOOTSEL), and
@@ -108,7 +136,7 @@ def main():
         time.sleep(FALSE_BEFORE_TRUE_SECONDS)
         entry.set(True)
         inst.flush()
-        print(f"published {TOPIC} = true", flush=True)
+        print(f"published {topic} = true", flush=True)
 
         print(f"waiting up to {args.drive_timeout}s for the BOOTSEL drive to mount...", flush=True)
         drive_deadline = time.time() + args.drive_timeout

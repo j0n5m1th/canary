@@ -28,7 +28,7 @@ extern "C" {
 
 // Every topic the board is subscribed to takes a slot: the /Canary/ inputs
 // (ActivePage, AccentColor, RenderOrientation, BootselMode and the board's own
-// /Canary/Status/* topics -- page definitions never do, the page loader claims
+// /Canary/Devices/<id>/ topics -- page definitions never do, the page loader claims
 // them through nt4_router.h), the ControlWord, every /CameraPublisher/<name>/*
 // topic (about 5 per camera), and the topics of the page on screen
 // (prefix-matched, so a page topic's children count too). Measured on a
@@ -116,12 +116,12 @@ typedef enum {
 // NT4_STRING_ARRAY_ENTRY_MAX (512) bytes -- one per Selectable on a page,
 // four by layout -- and NT4_STRING_ARRAY_SMALL_SLOTS entries of
 // NT4_STRING_ARRAY_VALUE_MAX (384) bytes for the camera "streams" arrays (the real
-// 2-camera sample needed one each). An array takes the first free entry big enough
-// for it, smallest class first, so a camera array only lands in a large entry once
-// the small ones are gone. An EMPTY array (a camera "modes" array, which the
+// 2-camera sample needed one each) and for NT4_EXCLUDED_PAGES_TOPIC. An array takes the
+// first free entry big enough for it, smallest class first, so a camera array only lands in
+// a large entry once the small ones are gone. An EMPTY array (a camera "modes" array, which the
 // retention policy empties, or a selectable's "options": []) takes no entry at all.
-// 4 x 512 + 2 x 384 = 2,816 bytes, against 6 x 512 = 3,072 before.
-#define NT4_STRING_ARRAY_SMALL_SLOTS 2
+// 4 x 512 + 4 x 384 = 3,584 bytes.
+#define NT4_STRING_ARRAY_SMALL_SLOTS 4
 #define NT4_STRING_ARRAY_LARGE_SLOTS 4
 #define NT4_STRING_ARRAY_POOL_SIZE (NT4_STRING_ARRAY_SMALL_SLOTS + NT4_STRING_ARRAY_LARGE_SLOTS)
 
@@ -136,7 +136,8 @@ typedef enum {
 // Dropped elements are logged on the trace channel by the decoder, never an
 // error: an oversize value does not abort the frame. Option lists share the
 // string[] pool above; a full-size one (16 x (31 + NUL) = 512 bytes) needs one
-// of its large entries.
+// of its large entries. NT4_EXCLUDED_PAGES_TOPIC (nt4_topic_names.h) is kept the
+// same way, under the same limits (every built-in page key fits them).
 #define NT4_OPTION_LIST_NAME_SUFFIX "/options"
 #define NT4_OPTION_LIST_MAX_ELEMENTS 16
 #define NT4_OPTION_LIST_MAX_ELEMENT_LEN 31
@@ -153,6 +154,11 @@ void nt4_topics_reset(void);
 // reconnects can hand an id the old one used to another topic; without this, the old topic would
 // absorb that topic's values.
 void nt4_topics_forget_ids(void);
+
+// Forgets a topic kept from an earlier session that this one has not announced (the server no
+// longer has it). Values are otherwise kept across a reconnect; this is for one that must not
+// outlive its publisher. No-op for a topic this session announced, or a local mirror.
+void nt4_topics_drop_unannounced(const char *name);
 
 size_t nt4_topics_count(void);
 

@@ -521,16 +521,8 @@ void nt4_topics_forget_ids(void) {
   s_id_index_dirty = true;
 }
 
-bool nt4_topics_unannounce(uint32_t id, const char *name) {
-  if (name == NULL || id == NT4_LOCAL_ONLY_TOPIC_ID) {
-    return false;
-  }
-  // The id AND the name must agree: a server that reuses an id for another topic within a session
-  // must not evict the first one. (A topic whose session ended has no id to match.)
-  nt4_topic_t *topic = find_by_id(id);
-  if (topic == NULL || topic->pinned || !names_equal(topic->name, name)) {
-    return false;
-  }
+// Frees a topic's slot.
+static void evict_topic(nt4_topic_t *topic) {
   if (topic->string_array_slot >= 0) {
     s_string_array_pool[topic->string_array_slot].used = false;
   }
@@ -544,6 +536,26 @@ bool nt4_topics_unannounce(uint32_t id, const char *name) {
   s_name_index_dirty = true;
   s_id_index_dirty = true;
   ++s_epoch;  // slots moved: every cached nt4_topic_ref_t must look again
+}
+
+void nt4_topics_drop_unannounced(const char *name) {
+  nt4_topic_t *topic = find_by_name(name);
+  if (topic != NULL && !topic->pinned && topic->id == NT4_STALE_TOPIC_ID) {
+    evict_topic(topic);
+  }
+}
+
+bool nt4_topics_unannounce(uint32_t id, const char *name) {
+  if (name == NULL || id == NT4_LOCAL_ONLY_TOPIC_ID) {
+    return false;
+  }
+  // The id AND the name must agree: a server that reuses an id for another topic within a session
+  // must not evict the first one. (A topic whose session ended has no id to match.)
+  nt4_topic_t *topic = find_by_id(id);
+  if (topic == NULL || topic->pinned || !names_equal(topic->name, name)) {
+    return false;
+  }
+  evict_topic(topic);
   DEBUG_LOG_TRACE("[DriverStation] unannounced: %s id=%lu\n", name, (unsigned long)id);
   return true;
 }

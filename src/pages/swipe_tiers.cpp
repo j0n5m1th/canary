@@ -16,12 +16,38 @@ size_t s_counts[kSwipeTierCount] = {};
 // The page last shown in each tier (empty: none yet).
 char s_remembered[kSwipeTierCount][PAGE_KEY_BUFFER_SIZE] = {};
 
-bool is_target(const PageDescriptor &page) {
-  return !page.hidden;
-}
+// Excluded built-in pages, one bit per position in the built-in tier.
+uint32_t s_excluded = 0;
+constexpr size_t kMaskBits = 32;
 
 bool names(const PageDescriptor &page, const char *key) {
   return std::strcmp(page.key, key) == 0;
+}
+
+bool in_mask(size_t tier, size_t index) {
+  return tier == kSwipeTierBuiltin && index < kMaskBits && ((s_excluded >> index) & 1u) != 0;
+}
+
+// Whether any page but the default one could be swiped to.
+bool has_other_target() {
+  for (size_t tier = 0; tier < kSwipeTierCount; ++tier) {
+    for (size_t i = 0; i < s_counts[tier]; ++i) {
+      const PageDescriptor &page = s_pages[tier][i];
+      if (!page.hidden && !in_mask(tier, i) && !names(page, PAGE_KEY_DEFAULT)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool is_excluded(size_t tier, size_t index) {
+  return in_mask(tier, index) && !s_pages[tier][index].hidden &&
+         (!names(s_pages[tier][index], PAGE_KEY_DEFAULT) || has_other_target());
+}
+
+bool is_target(size_t tier, size_t index) {
+  return !s_pages[tier][index].hidden && !is_excluded(tier, index);
 }
 
 // The tier holding a page named `key`, hidden pages included; kSwipeTierCount if none.
@@ -42,7 +68,7 @@ size_t tier_of(const char *key) {
 // The `n`th swipe target of `tier` (n < swipe_tiers_target_count(tier)).
 const PageDescriptor &nth_target(size_t tier, size_t n) {
   for (size_t i = 0;; ++i) {
-    if (is_target(s_pages[tier][i]) && n-- == 0) {
+    if (is_target(tier, i) && n-- == 0) {
       return s_pages[tier][i];
     }
   }
@@ -55,7 +81,7 @@ int target_index(size_t tier, const char *key) {
   }
   int index = 0;
   for (size_t i = 0; i < s_counts[tier]; ++i) {
-    if (is_target(s_pages[tier][i])) {
+    if (is_target(tier, i)) {
       if (names(s_pages[tier][i], key)) {
         return index;
       }
@@ -89,7 +115,7 @@ const PageDescriptor *swipe_tiers_find(const char *key) {
   }
   for (size_t tier = 0; tier < kSwipeTierCount; ++tier) {
     for (size_t i = 0; i < s_counts[tier]; ++i) {
-      if (names(s_pages[tier][i], key)) {
+      if (names(s_pages[tier][i], key) && !is_excluded(tier, i)) {
         return &s_pages[tier][i];
       }
     }
@@ -104,9 +130,44 @@ bool swipe_tiers_key_collides(size_t tier, const char *key) {
 size_t swipe_tiers_target_count(size_t tier) {
   size_t n = 0;
   for (size_t i = 0; tier < kSwipeTierCount && i < s_counts[tier]; ++i) {
-    n += is_target(s_pages[tier][i]) ? 1 : 0;
+    n += is_target(tier, i) ? 1 : 0;
   }
   return n;
+}
+
+uint32_t swipe_tiers_exclusion_bit(const char *key) {
+  for (size_t i = 0; key != nullptr && i < s_counts[kSwipeTierBuiltin] && i < kMaskBits; ++i) {
+    const PageDescriptor &page = s_pages[kSwipeTierBuiltin][i];
+    if (!page.hidden && names(page, key)) {
+      return 1u << i;
+    }
+  }
+  return 0;
+}
+
+void swipe_tiers_set_excluded(uint32_t mask) {
+  s_excluded = mask;
+}
+
+uint32_t swipe_tiers_excluded() {
+  return s_excluded;
+}
+
+bool swipe_tiers_is_target(size_t tier, size_t index) {
+  return tier < kSwipeTierCount && index < s_counts[tier] && is_target(tier, index);
+}
+
+const char *swipe_tiers_default_key() {
+  if (swipe_tiers_find(PAGE_KEY_DEFAULT) != nullptr) {
+    return PAGE_KEY_DEFAULT;
+  }
+  for (size_t tier = 0; tier < kSwipeTierCount; ++tier) {
+    const char *first = swipe_tiers_first_key(tier);
+    if (first != nullptr) {
+      return first;
+    }
+  }
+  return PAGE_KEY_DEFAULT;
 }
 
 bool swipe_tiers_locate(const char *key, SwipeLocation *out) {

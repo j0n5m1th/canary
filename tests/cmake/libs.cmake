@@ -3,7 +3,8 @@
 
 # Source groups the tests below combine.
 set(CONTROL_WORD ${SRC}/wpilib/control_word.c)
-set(FAKE_NT4 ${FAKES}/fake_networktables_ws.c ${SRC}/nt4/nt4_subscriptions.c)  # every get is "no value yet"
+set(FAKE_NT4 ${FAKES}/fake_networktables_ws.c ${SRC}/nt4/nt4_subscriptions.c
+    ${SRC}/identity/device_identity.c)  # every get is "no value yet"
 set(DIAG_FAKES ${FAKES}/fake_diagnostics.cpp ${FAKES}/fake_systemcore_diag_client.cpp
     ${FAKES}/fake_radio_client.cpp)
 
@@ -20,6 +21,7 @@ canary_add_library(nt4_core
   SOURCES ${NT4_SRC_DIR}/nt4_msgpack.c ${NT4_SRC_DIR}/nt4_handshake.c
           ${NT4_SRC_DIR}/nt4_topics.c ${NT4_SRC_DIR}/nt4_subscriptions.c ${NT4_SRC_DIR}/nt4_announce.c
           ${NT4_SRC_DIR}/nt4_binary_frame.c ${NT4_SRC_DIR}/nt4_clock_sync.c ${NT4_SRC_DIR}/nt4_router.c
+          ${SRC}/identity/device_identity.c
           ${SRC}/debug_log.c
   LIBS ws_frame_core
   PUBLIC_INCLUDES ${NT4_SRC_DIR} ${SRC}
@@ -53,7 +55,8 @@ set(PAGE_SOURCES ${CANARY_REAL_PAGE_SOURCES})
 list(REMOVE_ITEM PAGE_SOURCES ${SRC}/pages/page_loader.cpp ${SRC}/pages/page_def_json.c
      ${SRC}/nt4_widgets/nt4_swerve_chassis.cpp ${SRC}/widgets/lv_theme_canary.cpp)
 set(PAGE_FAKE_NT4_SOURCES ${SRC}/debug_log.c ${SRC}/nt4/nt4_router.c ${SRC}/nt4/nt4_subscriptions.c
-    ${SRC}/nt4/nt4_clock_sync.c ${FAKES}/fake_networktables_ws.c)
+    ${SRC}/nt4/nt4_clock_sync.c ${FAKES}/fake_networktables_ws.c
+    ${SRC}/identity/device_identity.c)
 set(PAGE_LIB_MSVC_DISABLE 4996 4244)  # strncpy; LVGL's lv_color16_to_color() with a runtime theme color
 
 # canary_pages: the page code with fake_networktables_ws.c, where every NT4 read is "no value yet"

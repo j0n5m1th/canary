@@ -29,6 +29,7 @@ add_library(fuzz_nt4_core STATIC
   ${NT4_SRC_DIR}/nt4_binary_frame.c
   ${NT4_SRC_DIR}/nt4_clock_sync.c
   ${NT4_SRC_DIR}/nt4_router.c
+  ${TOP_SRC_DIR}/identity/device_identity.c
   ${TOP_SRC_DIR}/debug_log.c
 )
 target_include_directories(fuzz_nt4_core PUBLIC ${NT4_SRC_DIR} ${TOP_SRC_DIR})

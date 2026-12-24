@@ -10,6 +10,10 @@ Firmware that presents as a USB Ethernet adapter, talks to a robot or Systemcore
 The physical device the firmware runs on, and the hardware target the firmware is built for: one Board per build, one directory per Board.
 _Avoid_: Device (in prose), hardware, target
 
+**Device ID**:
+The six-character name of one Board, derived from its chip, by which the Robot program addresses it when there are several (`/Canary/Devices/`). Code: `device_id()`. Not the board type (`amoled164`), which the Info status topic calls `board`.
+_Avoid_: Board ID, serial number, unit
+
 **Board interface**:
 The only door from shared code to hardware: shared code asks it for the display, touch, motion and panel power, and never includes a driver.
 _Avoid_: HAL, board API
@@ -19,7 +23,7 @@ A Board that builds but is not supported, kept so that a second Board proves the
 _Avoid_: Experimental board, legacy board
 
 **Candidate rotation**:
-The boot-time cycling through the fixed network address candidates, each given a few seconds to reach an open NetworkTables session, until one connects and is locked in.
+The cycling through the fixed network address candidates, each given a few seconds to reach an open NetworkTables session, until one connects and is locked in. It runs from boot, and resumes when a locked candidate has been without a session for 30 seconds.
 _Avoid_: Using "rotation" alone for this
 
 ### The robot side
@@ -101,11 +105,17 @@ A Page the Robot program publishes over NetworkTables as one strict JSON documen
 _Avoid_: Dynamic page, user page
 
 **Hidden page**:
-A Page the swipe skips: `Connecting`, which shows at boot and after every disconnect, `diagnostics`, reached from the System menu, and `SafeAreaCalib`, a bench tool reached only by writing its key to `/Canary/ActivePage`.
+A Page the swipe skips: `Connecting`, which shows at boot and after every disconnect, `diagnostics`, reached from the System menu, and `SafeAreaCalib`, a bench tool reached only by writing its key to an `ActivePage` topic.
 _Avoid_: Internal page
 
+**Excluded page**:
+A Built-in page the Robot program has listed in `/Canary/ExcludedPages`. Unlike a Hidden page it
+cannot be reached at all: not by swipe and not by name. A Hidden page cannot be excluded, and
+`Pre-Match` stays while there is nothing else to show.
+_Avoid_: Disabled page, filtered page, hidden page
+
 **Held page**:
-The `diagnostics` Page while the user has opened it on purpose from the System menu: the NT4 connection coming up or going down, and the Robot program's `/Canary/ActivePage` requests, do not move it, and leaving it is the user's act. One decision module, `src/pages/active_page_decision.h`, says which Page is on screen otherwise.
+The `diagnostics` Page while the user has opened it on purpose from the System menu: the NT4 connection coming up or going down, and the Robot program's `ActivePage` requests, do not move it, and leaving it is the user's act. One decision module, `src/pages/active_page_decision.h`, says which Page is on screen otherwise.
 _Avoid_: Pinned page, locked page
 
 **Camera page**:
@@ -208,13 +218,24 @@ _Avoid_: Using it for the other rows
 
 ### NetworkTables
 
+**Lone board**:
+A Board that hears no other on the server. It alone serves the plain `/Canary/Status/` Status topics
+and writes its swipes to `/Canary/ActivePage`, so a one-Board Robot program needs no Device ID.
+_Avoid_: Primary board, default board, master
+
 **Topic**:
 One named value on a NetworkTables server, such as `/DriveState/Pose`.
 _Avoid_: Key, entry, variable
 
 **Status topic**:
-A Topic the firmware publishes about itself under `/Canary/Status/` (`Info`, `CurrentPage`, `PageKeys`, `Pages`, and `DebugLog` in development builds). Topics the Robot program writes to the firmware sit at the `/Canary/` root or under `/Canary/Pages/`.
+A Topic the firmware publishes about itself (`Info`, `CurrentPage`, `PageKeys`, `Pages`, and `DebugLog` in development builds), under its own `/Canary/Devices/<id>/Status/`, and as `/Canary/Status/` too while it is the Lone board.
 _Avoid_: Board topic
+
+**Common topic**:
+A Topic the Robot program writes for every Board, at the `/Canary/` root or under `/Canary/Pages/`.
+A **device topic** is the same name under `/Canary/Devices/`, for one Board, and overrides the common
+one. Only the Lone board writes a Common topic.
+_Avoid_: Global topic, shared topic
 
 **Subscription**:
 A standing request to the NetworkTables server for a topic's values. Requests for the same topic share one slot, and the number of slots is small and fixed.
@@ -225,7 +246,7 @@ A Subscription taken for the widgets of the page on screen and held only while t
 _Avoid_: Widget subscription
 
 **Permanent subscription**:
-A Subscription held for as long as the connection lasts, for the topics every Page needs (the `/Canary/` prefix, the camera prefix and the Driver Station's control word), never tied to a Page.
+A Subscription held for as long as the connection lasts, for the topics every Page needs (the common `/Canary/` inputs, the Board's own device prefix, the camera prefix and the Driver Station's control word), never tied to a Page.
 _Avoid_: Global subscription
 
 **WebSocket session**:

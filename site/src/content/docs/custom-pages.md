@@ -31,10 +31,12 @@ that is how the Systemcore installs packages. The builder then opens at
 ## How a page reaches the board
 
 Your robot program writes each page's JSON to its own NetworkTables topic, `/Canary/Pages/<key>`.
-The board reports whether it accepted the page on `/Canary/Status/Pages`. Custom pages are their
+The board reports whether it accepted the page on `/Canary/Status/Pages` (with several boards,
+`/Canary/Devices/<id>/Status/Pages`). Custom pages are their
 own group: swipe up or down from the built-in pages to reach them, and left or right to move
 between them, in the order of their `order` field. To switch the board to a page from robot code,
-write its key to `/Canary/ActivePage`.
+write its key to `/Canary/ActivePage`. With
+[more than one board](/docs/nt4-api/#more-than-one-canary), each also has its own page topics.
 
 The full walkthrough, from an empty file to a page on the board with WPILib 2027 robot code in Java,
 C++ and Python, is [Custom pages on

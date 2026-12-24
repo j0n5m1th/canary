@@ -8,6 +8,7 @@
 // on, a trigger script that crashed before un-publishing) is ignored when
 // it is already there as a connection opens (see bootsel_trigger_policy.h),
 // so it can't send the very next boot straight back into BOOTSEL.
+// This Board's /Canary/Devices/<id>/BootselMode asks it alone.
 #define NT4_BOOTSEL_MODE_TOPIC "/Canary/BootselMode"
 
 // Lets a controlling NT4 client remotely reboot this board into the

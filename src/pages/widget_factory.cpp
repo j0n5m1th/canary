@@ -1,3 +1,4 @@
+#include "pages/page_request.h"
 #include "pages/widget_factory.h"
 
 #include "alerts/alerts_providers.h"
@@ -6,6 +7,7 @@
 #include "drivers/common/display_pixel_shift.h"
 #include "nt4/networktables_ws.h"
 #include "page_keys.h"
+#include "pages/swipe_tiers.h"
 #include "pages/widget_thunks.h"
 #include "swerve/swerve_source.h"
 #include "widgets/nothrow_new.h"
@@ -15,7 +17,10 @@ namespace {
 
 // A tap on the Alert Count card.
 void open_alerts_page() {
-  nt4_set_active_page(PAGE_KEY_ALERTS);
+  // Not while excluded: the request would open it later, when it is allowed again.
+  if (swipe_tiers_find(PAGE_KEY_ALERTS) != nullptr) {
+    page_request_swipe(PAGE_KEY_ALERTS);
+  }
 }
 
 // One create_<enumerator>() per line of widget_types.def, holding what that kind's constructor

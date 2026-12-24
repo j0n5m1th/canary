@@ -15,7 +15,8 @@
 // The rules, one place each:
 //  - connection down: the Connecting splash (the Robot program's last request is stale after a
 //    drop); connection up: the page the Robot program's ActivePage request names, else the default
-//    page (active_page_decide());
+//    page (active_page_decide()). "The default page" is swipe_tiers_default_key(), which steps past
+//    a default page the Robot program has excluded;
 //  - while connected, a later request moves the page, a new page set gets a request that did not
 //    resolve a second look, and a request that cannot be resolved leaves the page alone and is
 //    reported once (active_page_decide());

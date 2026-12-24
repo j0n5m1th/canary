@@ -63,7 +63,7 @@ bool camera_discovery_parse_streams_topic(const char *topic_name, char *out_came
 // it has -- usb0/usb1/usb2/wlan0 there) lists several "mjpg:" entries, and
 // most of them are NOT reachable from this board -- e.g. the Systemcore's
 // own usb0/usb1 gadget interfaces face an entirely different subnet than
-// the one this board's own USB link actually landed on (usb2), so picking
+// the subnet of this board's own USB link, so picking
 // blindly by array order would usually choose an address the board can't
 // route to. preferred_host (typically nt4_server_ip() -- the
 // address this board is actually NT4-connected through, so provably
@@ -80,7 +80,7 @@ bool camera_discovery_pick_stream_url(const char *const *elements, size_t count,
 // truncated to fit out_size. A distinct "Cam:" namespace keeps discovered
 // keys from ever colliding with a built-in page's key by accident, and
 // documents in docs/nt4-api.md how to target one directly via
-// /Canary/ActivePage.
+// an ActivePage topic.
 void camera_discovery_page_key(const char *camera_name, char *out, size_t out_size);
 
 #ifdef __cplusplus

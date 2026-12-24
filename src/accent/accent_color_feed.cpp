@@ -1,12 +1,13 @@
 #include "accent/accent_color_feed.h"
 
 #include "accent/accent_color_apply.h"
+#include "nt4/device_setting.h"
 #include "nt4/networktables_ws.h"
 #include "widgets/accent_color.h"
 
 namespace {
 
-static nt4_topic_ref_t s_ref;
+static DeviceSettingRefs s_refs;
 static uint32_t s_generation = 0;
 static bool s_first = true;
 static uint32_t s_applied = accent_color::kDefaultBase;
@@ -14,11 +15,13 @@ static uint32_t s_applied = accent_color::kDefaultBase;
 }  // namespace
 
 void accent_color_feed_init() {
-  nt4_subscribe_permanent(NT4_CANARY_PREFIX_TOPIC);
+  nt4_subscribe_permanent(NT4_ACCENT_COLOR_TOPIC);
+  nt4_subscribe_permanent(device_topic(DEVICE_TOPIC_PREFIX));
 }
 
 void accent_color_feed_poll() {
-  const uint32_t gen = nt4_value_generation_ref(&s_ref, NT4_ACCENT_COLOR_TOPIC);
+  const uint32_t gen =
+      device_setting_generation(s_refs, NT4_ACCENT_COLOR_TOPIC, DEVICE_TOPIC_ACCENT_COLOR);
   if (!s_first && gen == s_generation) {
     return;
   }
@@ -27,7 +30,8 @@ void accent_color_feed_poll() {
   s_generation = gen;
 
   char text[16] = {0};
-  const bool have = nt4_get_string_ref(&s_ref, NT4_ACCENT_COLOR_TOPIC, text, sizeof(text));
+  const bool have = device_setting_get(s_refs, NT4_ACCENT_COLOR_TOPIC, DEVICE_TOPIC_ACCENT_COLOR,
+                                       text, sizeof(text));
 
   const uint32_t rgb = accent_color::resolve(have ? text : nullptr, have);
   if (rgb == s_applied) {
@@ -39,7 +43,7 @@ void accent_color_feed_poll() {
 }
 
 void accent_color_feed_reset_for_test() {
-  s_ref = {};
+  s_refs = {};
   s_generation = 0;
   s_first = true;
   s_applied = accent_color::kDefaultBase;

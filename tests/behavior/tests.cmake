@@ -11,6 +11,7 @@ canary_add_test(test_user_flows
                 ${SRC}/app_loop_ui.cpp
                 ${SRC}/accent/accent_color_feed.cpp ${SRC}/accent/accent_color_apply.cpp
                 ${SRC}/orientation/render_orientation_feed.cpp
+                ${SRC}/pages/excluded_pages_feed.cpp
                 ${SRC}/nt4_widgets/nt4_swerve_chassis.cpp ${SRC}/pages/page_loader.cpp
                 ${SRC}/pages/page_def_json.c ${SRC}/camera/camera_pages.cpp
                 ${SRC}/camera/camera_discovery_parser.c ${SRC}/pages/diagnostics_exit.cpp

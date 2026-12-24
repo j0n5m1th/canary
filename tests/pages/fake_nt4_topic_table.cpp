@@ -131,6 +131,9 @@ void nt4_start(const char *server_ip, uint16_t port, const char *client_name) {
 }
 
 void nt4_poll(void) {}
+void nt4_forget_unannounced(const char *name) {
+  nt4_topics_drop_unannounced(name);
+}
 
 // Test-controllable, like fake_networktables_ws.c's fake_nt4_set_status()/
 // fake_nt4_set_active_page() -- lets test_camera_pages.cpp exercise

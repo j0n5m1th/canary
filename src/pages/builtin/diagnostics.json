@@ -71,7 +71,7 @@
     },
     {
       "type": "local_text",
-      "label": "RP USB IP",
+      "label": "ID / USB IP",
       "source": "diagnostics_provide_usb_ip",
       "wrap": true,
       "compact": true,

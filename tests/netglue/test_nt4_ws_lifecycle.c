@@ -70,17 +70,16 @@ static void test_connect_success_happy_path(void) {
   TEST_ASSERT_EQUAL_UINT(0, fake_tcp_unacked_delivered(pcb));
 
   parse_wire();
-  // Both subscription classes go out first, then the board's six publisher declarations.
+  // Both subscription classes go out first, then the board's five publisher declarations.
   const int sub_perm = first_text_frame_with("\"method\":\"subscribe\"");
   TEST_ASSERT_TRUE(sub_perm >= 0);
   TEST_ASSERT_EQUAL_INT(2, count_text_frames_with("\"method\":\"subscribe\""));
   TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"/Canary/\""));
   TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"/SmartDashboard/Speed\""));
   TEST_ASSERT_EQUAL_INT(0, count_text_frames_with("\"method\":\"unsubscribe\""));
-  TEST_ASSERT_EQUAL_INT(6, count_text_frames_with("\"method\":\"publish\""));
-  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"" NT4_ACTIVE_PAGE_TOPIC "\""));
-  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"" NT4_STATUS_TOPIC_PREFIX "Info\""));
-  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"" NT4_STATUS_TOPIC_PREFIX "Pages\""));
+  TEST_ASSERT_EQUAL_INT(5, count_text_frames_with("\"method\":\"publish\""));
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"/Canary/Devices/000000/Status/Info\""));
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"/Canary/Devices/000000/Status/Pages\""));
   TEST_ASSERT_TRUE(sub_perm < first_text_frame_with("\"method\":\"publish\""));
   TEST_ASSERT_TRUE(count_frames_with_opcode(0x2) >= 1);  // the first clock-sync ping
   TEST_ASSERT_EQUAL_INT(0, count_frames_with_opcode(0x8));

@@ -245,6 +245,7 @@ set(CANARY_COMMON_SOURCES
     src/diagnostics/diagnostics_device.cpp
     src/network/network_candidates.cpp
     src/network/usb_netif.cpp
+    src/identity/device_identity.c
     src/network/http_get.cpp
     src/network/http_response_head.cpp
     src/network/http_poller.cpp
@@ -306,6 +307,7 @@ set(CANARY_COMMON_SOURCES
     src/wpilib/control_word.c
     src/pages/page_registry.cpp
     src/pages/page_manager.cpp
+    src/pages/page_request.cpp
     src/pages/widget_factory.cpp
     src/pages/mounted_page.cpp
     src/pages/page_presentation.cpp
@@ -329,6 +331,7 @@ set(CANARY_COMMON_SOURCES
     src/log_store/log_store.cpp
     src/log_store/log_sink.cpp
     src/log_store/log_fetch.cpp
+    src/log_store/log_turn.cpp
     src/log_store/log_triggers.cpp
     src/log_store/log_export.cpp
     src/system_menu/lv_system_menu.cpp
@@ -343,9 +346,12 @@ set(CANARY_COMMON_SOURCES
     src/robot_contact/robot_contact.cpp
     src/accent/accent_color_apply.cpp
     src/accent/accent_color_feed.cpp
+    src/pages/excluded_pages_feed.cpp
     src/orientation/render_orientation_feed.cpp
     src/nt4/networktables_ws.c
     src/nt4/nt4_publishers.c
+    src/nt4/nt4_solo.c
+    src/nt4/nt4_peers.c
     src/nt4/nt4_msgpack.c
     src/ws_session/ws_frame.c
     src/ws_session/ws_session.c

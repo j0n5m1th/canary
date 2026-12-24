@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 #include "pages/page.h"
 
@@ -15,7 +16,9 @@
 //  - what a swipe lands on: left/right within a tier, up/down between tiers, with the page last
 //    shown in each tier remembered;
 //  - which pages a swipe can reach at all: every page that is not hidden (PageDescriptor::hidden:
-//    the diagnostics page, the calibration page and the connecting splash among the built-ins).
+//    the diagnostics page, the calibration page and the connecting splash among the built-ins);
+//  - which built-in pages the Robot program has excluded (swipe_tiers_set_excluded()). An excluded
+//    page is as good as absent: not looked up by key, not a swipe target, not counted.
 //
 // Pure logic (no LVGL, no NT4), host-tested in tests/pages/test_swipe_tiers.cpp, and flash-resident:
 // it runs per page change or per swipe, not per poll. The page manager (page_manager.h) registers
@@ -41,7 +44,7 @@ void swipe_tiers_set(size_t tier, const PageDescriptor *pages, size_t count);
 const PageDescriptor *swipe_tiers_pages(size_t tier, size_t *count);
 
 // The page named `key` in any tier that has been set, searched built-in, then custom, then cameras (hidden pages
-// included); nullptr if there is none or `key` is null or empty.
+// included, excluded ones not); nullptr if there is none or `key` is null or empty.
 const PageDescriptor *swipe_tiers_find(const char *key);
 
 // Whether `key` already names a page in a tier before `tier` -- a key that tier's owner must refuse
@@ -50,6 +53,24 @@ const PageDescriptor *swipe_tiers_find(const char *key);
 // Like swipe_tiers_find(), it sees only tiers that have been set: the built-in tier is set by
 // page_manager_init(), so a caller before it gets "no collision".
 bool swipe_tiers_key_collides(size_t tier, const char *key);
+
+// The bit that stands for the built-in page `key` in swipe_tiers_set_excluded()'s mask: 0 if no
+// built-in page is named `key`, or it is a hidden one (those cannot be excluded). The built-in tier
+// must have been set.
+uint32_t swipe_tiers_exclusion_bit(const char *key);
+
+// Replaces the set of excluded built-in pages (an OR of swipe_tiers_exclusion_bit(); 0 excludes
+// none). One exception keeps the screen from having nothing to show: the default page
+// (PAGE_KEY_DEFAULT) stays while no other page in any tier is a swipe target.
+void swipe_tiers_set_excluded(uint32_t mask);
+uint32_t swipe_tiers_excluded();
+
+// Whether a swipe can land on page `index` of `tier`: it is neither hidden nor excluded.
+bool swipe_tiers_is_target(size_t tier, size_t index);
+
+// The page to show when nothing else is asked for: PAGE_KEY_DEFAULT, or, if that is excluded, the
+// first swipe target of the first tier that has one.
+const char *swipe_tiers_default_key();
 
 // Where a page sits among the swipe targets: its tier and its position among that tier's swipe
 // targets, which is what the page indicator draws and what left/right swipes step through.

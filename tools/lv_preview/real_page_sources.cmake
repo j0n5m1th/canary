@@ -5,6 +5,7 @@
 # apart. Expects REPO_ROOT, SRC_DIR and FAKES_DIR to be set.
 set(CANARY_REAL_PAGE_SOURCES
   ${SRC_DIR}/pages/page_manager.cpp
+  ${SRC_DIR}/pages/page_request.cpp
   ${SRC_DIR}/pages/widget_factory.cpp
   ${SRC_DIR}/pages/mounted_page.cpp
   ${SRC_DIR}/pages/page_presentation.cpp
@@ -77,6 +78,7 @@ set(CANARY_REAL_PAGE_SOURCES
   ${SRC_DIR}/alerts/alerts_providers.cpp
   ${FAKES_DIR}/fake_networktables_ws.c
   ${SRC_DIR}/nt4/nt4_subscriptions.c
+  ${SRC_DIR}/identity/device_identity.c
   ${SRC_DIR}/nt4/nt4_clock_sync.c
   ${FAKES_DIR}/fake_diagnostics.cpp
   ${FAKES_DIR}/fake_systemcore_diag_client.cpp

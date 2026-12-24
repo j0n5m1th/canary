@@ -3,7 +3,12 @@
 // Custom pages from NT4: each /Canary/Pages/<key> topic is one page, its string
 // value the page's JSON definition (page_def_json.h). Pages are added, replaced
 // and removed live, and every key's load result is published as
-// /Canary/Status/Pages -- the only feedback a release build gives.
+// /Canary/Devices/<id>/Status/Pages -- the only feedback a release build gives.
+//
+//   - A board also loads /Canary/Devices/<id>/Pages/<key>, addressed to it alone
+//     (identity/device_identity.h). Where both define a key, its own is shown;
+//     where two different keys share an `order`, its own wins. Both kinds share
+//     the PAGE_LOADER_MAX_PAGES slots.
 //
 //   - The topics never enter the topic table: page_loader_init() registers an
 //     NT4 router (nt4/nt4_router.h) that claims them, so a page definition of
@@ -33,10 +38,11 @@
 #include <cstdint>
 
 #include "nt4/nt4_router.h"
+#include "nt4/nt4_topic_names.h"
 #include "pages/page.h"
 #include "pages/page_def_json.h"
 
-#define PAGE_LOADER_TOPIC_PREFIX "/Canary/Pages/"
+#define PAGE_LOADER_TOPIC_PREFIX NT4_PAGES_TOPIC_PREFIX
 
 // Pages held at once. Each costs its parsed definition and descriptors from the C heap, about 1.9 KB:
 // going from 4 to 8 took the main-SRAM headroom from 32,340 B to 24,788 B (scripts/report-memory.py).
@@ -44,7 +50,7 @@
 #ifndef PAGE_LOADER_MAX_PAGES
 #define PAGE_LOADER_MAX_PAGES 8
 #endif
-// /Canary/Pages/ topics tracked at once, valid or not (each has a status line):
+// Page definition topics tracked at once, valid or not (each has a status line):
 // room for every page plus two broken or spare ones.
 #define PAGE_LOADER_MAX_KEYS (PAGE_LOADER_MAX_PAGES + 2)
 
@@ -53,7 +59,7 @@
 #define PAGE_LOADER_SWEEP_QUIET_MS 2000u
 #define PAGE_LOADER_SWEEP_MIN_MS 3000u
 
-// One key's status line in /Canary/Status/Pages, at most this long.
+// One key's status line in the Status/Pages topic, at most this long.
 #define PAGE_LOADER_STATUS_TEXT_MAX 96
 
 // The board widget a custom-page kind is drawn with (the page builder reads its minimum size from it).
@@ -68,7 +74,7 @@ void page_loader_poll(uint32_t now_ms);
 // The custom pages, in the custom tier's swipe order (by `order`, then key).
 const PageDescriptor *page_loader_pages(size_t *count);
 
-// Writes the /Canary/Status/Pages JSON into out (NUL-terminated):
+// Writes the Status/Pages JSON into out (NUL-terminated):
 // {"pages":{"<key>":"ok"|"<problem>",...},"notes":["...",...]}.
 // Returns its length (0 if out_size is too small for even "{}").
 size_t page_loader_format_status(char *out, size_t out_size);

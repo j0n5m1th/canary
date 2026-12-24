@@ -4,19 +4,26 @@
 #include <string.h>
 
 #include "debug_log.h"
+#include "identity/device_identity.h"
 #include "nt4_msgpack.h"
 #include "nt4_router.h"
+#include "nt4_topic_names.h"
 #include "nt4_topics.h"
 
-// True if topic id is a Selectable's option list: its name ends in
-// NT4_OPTION_LIST_NAME_SUFFIX ("/options"), so its string[] is kept whole (within
-// the NT4_OPTION_LIST_* limits) instead of filtered to "mjpg:" elements. Done here,
-// in flash-resident code, rather than as a topic-table function (nt4_topics.c runs
-// from SRAM, which is nearly full).
-static bool is_option_list_topic(uint32_t id) {
+// True if topic id's string[] is kept whole (within the NT4_OPTION_LIST_* limits) instead of
+// filtered to "mjpg:" elements: a Selectable's option list (its name ends in
+// NT4_OPTION_LIST_NAME_SUFFIX, "/options") or NT4_EXCLUDED_PAGES_TOPIC. Done here, in
+// flash-resident code, rather than as a topic-table function (nt4_topics.c runs from SRAM,
+// which is nearly full).
+static bool keeps_every_element(uint32_t id) {
   const char *name = nt4_topics_name_of_id(id);
   if (name == NULL) {
     return false;
+  }
+  // The common list and each Board's own (identity/device_identity.h).
+  if (strcmp(name, NT4_EXCLUDED_PAGES_TOPIC) == 0 ||
+      strcmp(name, device_topic(DEVICE_TOPIC_EXCLUDED_PAGES)) == 0) {
+    return true;
   }
   static const char kSuffix[] = NT4_OPTION_LIST_NAME_SUFFIX;
   const size_t suffix_len = sizeof(kSuffix) - 1;
@@ -214,9 +221,9 @@ static bool apply_record(const uint8_t *data, size_t end, size_t pos,
       size_t element_count = 0;
       size_t total_len = 0;
       size_t dropped = 0;
-      if (id_ok && is_option_list_topic(uid)) {
-        // A Selectable's "<base>/options": keep every element within the
-        // NT4_OPTION_LIST_* limits (16 x 31 bytes), drop the rest.
+      if (id_ok && keeps_every_element(uid)) {
+        // A Selectable's "<base>/options", or the excluded pages: keep every element
+        // within the NT4_OPTION_LIST_* limits (16 x 31 bytes), drop the rest.
         if (!nt4_msgpack_read_string_array_keep_fitting(
                 data, end, &pos, buf, sizeof(buf), NT4_OPTION_LIST_MAX_ELEMENTS,
                 NT4_OPTION_LIST_MAX_ELEMENT_LEN, &element_count, &total_len, &dropped)) {
@@ -226,7 +233,7 @@ static bool apply_record(const uint8_t *data, size_t end, size_t pos,
         }
         if (dropped != 0) {
           debug_log_trace_linef(
-              "[NT4] options id=%lu: %u entries dropped (over 16 or over 31 bytes)",
+              "[NT4] string[] id=%lu: %u entries dropped (over 16 or over 31 bytes)",
               (unsigned long)id, (unsigned)dropped);
         }
         applied = nt4_topics_set_string_array(uid, buf, total_len, element_count);

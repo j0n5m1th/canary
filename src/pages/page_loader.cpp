@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "debug_log.h"
+#include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
 #include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
@@ -18,16 +19,19 @@
 #include "wpilib/control_word.h"
 
 static_assert(PAGE_DEF_MAX_WIDGETS == PAGE_MAX_WIDGETS, "a definition's widgets are a page's");
-// Every widget on the page may hold one dynamic publisher (toggle, slider, command button, selectable).
-static_assert(NT4_DYNAMIC_PUBLISHER_MAX >= PAGE_MAX_WIDGETS,
+// Every widget on the page may hold one dynamic publisher (toggle, slider, command button,
+// selectable), and a save running over it holds two (log_store/log_turn.h).
+static_assert(NT4_DYNAMIC_PUBLISHER_MAX >= PAGE_MAX_WIDGETS + 2,
               "NT4_DYNAMIC_PUBLISHER_MAX (nt4/nt4_publish.h) must be at least PAGE_MAX_WIDGETS "
-              "(pages/page.h): raise it to match");
+              "(pages/page.h) plus the two save signals: raise it to match");
 
 namespace {
 
-// One /Canary/Pages/<key> topic the board has seen.
+// One page definition topic the board has seen: /Canary/Pages/<key> (every board's), or this
+// board's own /Canary/Devices/<id>/Pages/<key>, which takes the key over.
 struct KeyEntry {
   bool in_use;
+  bool own;            // under this board's own prefix
   bool announced;      // announced in the current connection, so `id` is current
   bool usable;         // a valid key, not a built-in page's, announced as a string
   bool removal_armed;  // unannounced while connected: goes at removal_at_ms
@@ -38,11 +42,14 @@ struct KeyEntry {
   char status[PAGE_LOADER_STATUS_TEXT_MAX];
 };
 
+enum class Shadow : uint8_t { kShown, kByOwnPage, kByOrder };
+
 // One page: its parsed definition and the descriptors the page manager reads.
 struct PageSlot {
   bool in_use;
-  bool removing;  // freed once a registration without it has gone through
-  bool shadowed;  // a visible page with the same `order` comes first: not registered
+  bool removing;    // freed once a registration without it has gone through
+  Shadow shadowed;  // why it is not registered, if it is not
+  bool own;         // from this board's own prefix
   char key[PAGE_DEF_KEY_MAX + 1];
   page_def_t def;
   WidgetDescriptor widgets[PAGE_DEF_MAX_WIDGETS];
@@ -88,9 +95,9 @@ void set_status(KeyEntry &entry, const char *fmt, ...) {
   status_changed();
 }
 
-KeyEntry *find_key(const char *key) {
+KeyEntry *find_key(const char *key, bool own) {
   for (KeyEntry &entry : s_keys) {
-    if (entry.in_use && strcmp(entry.key, key) == 0) {
+    if (entry.in_use && entry.own == own && strcmp(entry.key, key) == 0) {
       return &entry;
     }
   }
@@ -276,12 +283,16 @@ PageDescriptor descriptor_for(PageSlot &slot) {
 }
 
 // Swipe order: visible pages by `order`, then every hidden page (its `order` is ignored) by key.
+// At the same `order` this board's own page comes first, so it wins the clash.
 bool comes_before(const PageSlot &a, const PageSlot &b) {
   if (a.def.hidden != b.def.hidden) {
     return b.def.hidden;
   }
   if (!a.def.hidden && a.def.order != b.def.order) {
     return a.def.order < b.def.order;
+  }
+  if (a.own != b.own) {
+    return a.own;
   }
   return strcmp(a.key, b.key) < 0;
 }
@@ -295,13 +306,49 @@ KeyEntry *entry_for_slot(size_t slot) {
   return nullptr;
 }
 
+// The slot a key's page comes from: this board's own if it has one, else the common one.
+const PageSlot *effective_slot(const char *key) {
+  const PageSlot *found = nullptr;
+  for (const PageSlot &slot : s_slots) {
+    if (slot.in_use && !slot.removing && strcmp(slot.key, key) == 0 &&
+        (found == nullptr || slot.own)) {
+      found = &slot;
+    }
+  }
+  return found;
+}
+
+// The slot the registered page of that key was built from, or nullptr.
+const PageSlot *registered_slot(const char *key) {
+  for (size_t i = 0; i < s_registered_count; ++i) {
+    if (strcmp(s_registered[i].key, key) != 0) {
+      continue;
+    }
+    for (const PageSlot &slot : s_slots) {
+      if (s_registered[i].widgets == slot.widgets) {
+        return &slot;
+      }
+    }
+  }
+  return nullptr;
+}
+
 // Rebuilds the registered copies (every live slot, in swipe order) and hands
 // them to the page manager.
 void register_pages() {
   size_t order[PAGE_LOADER_MAX_PAGES];
   size_t count = 0;
   for (size_t i = 0; i < PAGE_LOADER_MAX_PAGES; ++i) {
-    if (!s_slots[i].in_use || s_slots[i].removing) {
+    PageSlot &slot = s_slots[i];
+    if (!slot.in_use || slot.removing) {
+      continue;
+    }
+    if (effective_slot(slot.key) != &slot) {
+      KeyEntry *entry = entry_for_slot(i);
+      if (slot.shadowed != Shadow::kByOwnPage && entry != nullptr) {
+        set_status(*entry, "not shown: this device has its own page \"%s\"", slot.key);
+      }
+      slot.shadowed = Shadow::kByOwnPage;
       continue;
     }
     size_t at = count++;
@@ -321,12 +368,12 @@ void register_pages() {
         previous != nullptr && !slot.def.hidden && slot.def.order == previous->def.order;
     KeyEntry *entry = entry_for_slot(order[i]);
     if (clash) {
-      if (!slot.shadowed && entry != nullptr) {
+      if (slot.shadowed != Shadow::kByOrder && entry != nullptr) {
         set_status(*entry, "not shown: order %d is already used by \"%s\"", slot.def.order,
                    previous->key);
       }
     } else {
-      if (slot.shadowed && entry != nullptr) {
+      if (slot.shadowed != Shadow::kShown && entry != nullptr) {
         set_status(*entry, "ok");
       }
       s_registered[kept++] = descriptor_for(slot);
@@ -334,7 +381,7 @@ void register_pages() {
         previous = &slot;
       }
     }
-    slot.shadowed = clash;
+    slot.shadowed = clash ? Shadow::kByOrder : Shadow::kShown;
   }
   s_registered_count = kept;
   page_manager_register_custom_pages(s_registered, s_registered_count);
@@ -359,8 +406,9 @@ void forget_key(KeyEntry &entry) {
   status_changed();
 }
 
-bool page_is_on_screen(const char *key) {
-  return strcmp(page_manager_active_page_key(), key) == 0;
+bool page_is_on_screen(const PageSlot &slot) {
+  return strcmp(page_manager_active_page_key(), slot.key) == 0 &&
+         registered_slot(slot.key) == &slot;
 }
 
 void apply_staged() {
@@ -374,6 +422,17 @@ void apply_staged() {
   register_pages();
 }
 
+// A slot that is held but not registered (an order clash, or this board's own page has its key)
+// must not read "ok": the next registration pass says again why it is not shown, or that it now is.
+// Every reconnect re-sends every definition, so this is the common case, not a corner.
+void set_ok(KeyEntry &entry, PageSlot &slot) {
+  set_status(entry, "ok");
+  if (slot.shadowed != Shadow::kShown) {
+    slot.shadowed = Shadow::kShown;
+    s_registration_dirty = true;
+  }
+}
+
 // A new good definition for `entry`, already in s_scratch.
 void accept_definition(KeyEntry &entry) {
   if (entry.slot >= 0) {
@@ -382,10 +441,10 @@ void accept_definition(KeyEntry &entry) {
       if (s_staged_slot == entry.slot) {
         s_staged_slot = -1;  // the latest is what is already showing
       }
-      set_status(entry, "ok");
+      set_ok(entry, slot);
       return;
     }
-    if (page_is_on_screen(slot.key)) {
+    if (page_is_on_screen(slot)) {
       s_staged = s_scratch;  // rebuilt by page_loader_poll(); the latest wins
       s_staged_slot = entry.slot;
     } else {
@@ -396,7 +455,7 @@ void accept_definition(KeyEntry &entry) {
       }
       s_registration_dirty = true;  // its order, grid or hidden flag may have changed
     }
-    set_status(entry, "ok");
+    set_ok(entry, slot);
     return;
   }
   for (size_t i = 0; i < PAGE_LOADER_MAX_PAGES; ++i) {
@@ -406,6 +465,7 @@ void accept_definition(KeyEntry &entry) {
     }
     slot = PageSlot{};
     slot.in_use = true;
+    slot.own = entry.own;
     snprintf(slot.key, sizeof(slot.key), "%s", entry.key);
     slot.def = s_scratch;
     build_descriptors(slot);
@@ -419,17 +479,30 @@ void accept_definition(KeyEntry &entry) {
 
 // --- the NT4 router -------------------------------------------------------------------
 
-nt4_route_t classify(const char *name, bool /*announcing*/) {
-  if (strncmp(name, PAGE_LOADER_TOPIC_PREFIX, sizeof(PAGE_LOADER_TOPIC_PREFIX) - 1) == 0) {
-    return NT4_ROUTE_CLAIM;
+// The key part of a page definition topic's name, and whether it is under this board's own prefix;
+// nullptr for any other topic.
+const char *page_topic_key(const char *name, bool *own) {
+  const char *const prefixes[] = {NT4_PAGES_TOPIC_PREFIX, device_topic(DEVICE_TOPIC_PAGES_PREFIX)};
+  for (size_t i = 0; i < 2; ++i) {
+    const size_t len = strlen(prefixes[i]);
+    if (strncmp(name, prefixes[i], len) == 0) {
+      *own = i == 1;
+      return name + len;
+    }
   }
-  return NT4_ROUTE_TABLE;
+  return nullptr;
+}
+
+nt4_route_t classify(const char *name, bool /*announcing*/) {
+  bool own = false;
+  return page_topic_key(name, &own) != nullptr ? NT4_ROUTE_CLAIM : NT4_ROUTE_TABLE;
 }
 
 void on_announce(uint32_t id, const char *name, const char *type) {
-  const char *key = name + sizeof(PAGE_LOADER_TOPIC_PREFIX) - 1;
+  bool own = false;
+  const char *key = page_topic_key(name, &own);
   s_last_announce_ms = s_now_ms;
-  KeyEntry *entry = find_key(key);
+  KeyEntry *entry = find_key(key, own);
   if (entry == nullptr) {
     for (KeyEntry &candidate : s_keys) {
       if (!candidate.in_use) {
@@ -445,6 +518,7 @@ void on_announce(uint32_t id, const char *name, const char *type) {
     }
     *entry = KeyEntry{};
     entry->in_use = true;
+    entry->own = own;
     entry->slot = -1;
     snprintf(entry->key, sizeof(entry->key), "%s", key);
   }
@@ -592,6 +666,8 @@ void page_loader_init() {
   s_untracked_count = 0;
   s_untracked_key[0] = '\0';
   nt4_router_set(&kRouter);
+  nt4_subscribe_permanent(NT4_PAGES_TOPIC_PREFIX);
+  nt4_subscribe_permanent(device_topic(DEVICE_TOPIC_PREFIX));
 }
 
 void page_loader_poll(uint32_t now_ms) {
@@ -625,6 +701,12 @@ void page_loader_poll(uint32_t now_ms) {
     if (s_sweep_pending && now_ms - s_connected_at_ms >= PAGE_LOADER_SWEEP_MIN_MS &&
         now_ms - s_last_announce_ms >= PAGE_LOADER_SWEEP_QUIET_MS) {
       s_sweep_pending = false;
+      // This board's own settings go the same way as pages: one the server no longer has (a robot
+      // program restarted without it) must not go on overriding the common setting.
+      nt4_forget_unannounced(device_topic(DEVICE_TOPIC_ACCENT_COLOR));
+      nt4_forget_unannounced(device_topic(DEVICE_TOPIC_RENDER_ORIENTATION));
+      nt4_forget_unannounced(device_topic(DEVICE_TOPIC_ACTIVE_PAGE));
+      nt4_forget_unannounced(device_topic(DEVICE_TOPIC_EXCLUDED_PAGES));
       for (KeyEntry &entry : s_keys) {
         if (entry.in_use && !entry.announced) {
           forget_key(entry);
@@ -642,7 +724,17 @@ void page_loader_poll(uint32_t now_ms) {
 
   if (s_registration_dirty) {
     s_registration_dirty = false;
-    register_pages();
+    // A key on screen whose page now comes from the other topic (this board's own appeared or
+    // went) is rebuilt: re-registering alone would leave the old widgets up.
+    char on_screen[PAGE_DEF_KEY_MAX + 1];
+    snprintf(on_screen, sizeof(on_screen), "%s", page_manager_active_page_key());
+    const PageSlot *before = registered_slot(on_screen);
+    if (before != nullptr && effective_slot(on_screen) != nullptr &&
+        effective_slot(on_screen) != before) {
+      page_manager_replace_page(on_screen, register_pages);
+    } else {
+      register_pages();
+    }
     // A removed page is off the screen now (the page manager re-found its page
     // by key during the registration); its storage can go.
     for (PageSlot &slot : s_slots) {
@@ -675,7 +767,10 @@ size_t page_loader_format_status(char *out, size_t out_size) {
     if (!first) {
       put(w, ",");
     }
-    put_json_string(w, entry.key);
+    // "device/<key>" for this board's own topic: a key cannot contain '/', so it names no other.
+    char name[sizeof("device/") + PAGE_DEF_KEY_MAX];
+    snprintf(name, sizeof(name), "%s%s", entry.own ? "device/" : "", entry.key);
+    put_json_string(w, name);
     put(w, ":");
     put_json_string(w, entry.status);
     if (w.full) {

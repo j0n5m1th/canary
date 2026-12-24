@@ -37,7 +37,7 @@ hand-copy a `.uf2` from `build/` to publish it (it contains log text); releases 
 
 **Board on a Systemcore, not this machine:** `host-check`, `validate-usb-ethernet`,
 `udp-log-listen` and `flash-bootsel` look at the wrong computer. Use the `systemcore-remote` skill
-(SSH flashing, remote log, why the board is on `usb2` (renamed `ethadapt0`) at `192.168.7.x`).
+(SSH flashing, remote log, which interface name and address the board got).
 
 **Quiet by default.** `build.py` and `run-tests.py` print one summary line per step (the tail of
 the output on failure) and write everything to `build/build.log` / `tests/build/run-tests.log`:
@@ -71,17 +71,23 @@ the change is intended, and review before committing `tests/golden/`.
    `RP2350` on this hardware, not `RPI-RP2`), else falls back to `picotool load ... -f -x`.
 4. `host-check.py` and/or `validate-usb-ethernet.py`. Exit codes: validate 1 = no adapters,
    2 = none USB-like; host-check 1 = no USB-like adapter, 2 = adapter found but the board (guessed
-   as `.1` of the adapter's /24) never answered a ping.
+   as the first address of the adapter's /29) never answered a ping.
 5. Stuck on the `Connecting` splash (long press, Diagnostics, `NT4 Status`):
    `nt4-handshake-check.py --host <ip> --port 5810` stands in for a server.
+
+## Several boards
+
+`trigger-bootsel.py --host <ip> --device <ID>` reboots one board; without `--device` it refuses when
+more than one is on the server (`--all` reboots them all). `publish-page.py` takes `--device` too.
 
 ## Systemcore hot-plug fix
 
 Only for a board plugged into a Systemcore after boot whose interface never gets a static IP
 (`scripts/systemcore/systemcore_hotplug_fix_apply.py`, rollback beside it). **Check it applies
-first:** on current images `usb0` and `usb1` belong to the Systemcore's own gadget interfaces, so
-the board lands on `usb2` (the image renames it `ethadapt0`) at `192.168.7.x` via its own DHCP, the udev rule never fires, and nothing
-is broken. Run `ip -br addr`; if the board is on `usb2` or `ethadapt0` and NT4 is connected, it works as intended.
+first:** the image normally renames the board's adapter `ethadaptN`, which takes its address from the
+board's own DHCP server (in `172.28/15`); the udev rule never fires for it and nothing is broken. Run
+`ip -br addr`: the fix only concerns a board still named `usb0` or `usb1` (the `systemcore-remote`
+skill, "Network layout").
 
 ## Live debug log (UDP)
 

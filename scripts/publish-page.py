@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Validates and publishes Canary custom pages (NT4 API version 1) to a live NT4 server.
+"""Validates and publishes Canary custom pages (NT4 API version 2) to a live NT4 server.
 
 A custom page is ONE NT4 string topic, /Canary/Pages/<key>, whose value is a strict JSON document
 (page schema version 1: docs/nt4-api.md "Custom pages", docs/nt4-pages.schema.json). This script takes page
 files, checks them against exactly the rules the board applies, publishes them, and reports what
-the board says about each one (/Canary/Status/Pages).
+each board says about each one (/Canary/Devices/<ID>/Status/Pages).
+
+With several boards on one robot, a page published to /Canary/Pages/<key> goes to all of them.
+--device ID publishes to /Canary/Devices/<ID>/Pages/<key> instead, for that board alone (and
+--activate, --remove and --status then act on it too). The ID is on the board's diagnostics page.
 
 Each FILE is a page document; its key is the file's stem (drive.json -> /Canary/Pages/drive), or
 --key when there is exactly one FILE. A page is only published when it is valid: the key rules, the
@@ -21,7 +25,8 @@ it is removed with --remove KEY, which publishes "" (an empty value removes a pa
 
 Examples:
   python scripts/publish-page.py --check examples/pages/*.json
-  python scripts/publish-page.py --host 192.168.7.2 examples/pages/DriveTelemetry.json --activate
+  python scripts/publish-page.py --host 127.0.0.1 examples/pages/DriveTelemetry.json --activate
+  python scripts/publish-page.py --host 127.0.0.1 --device 3FA9C2 intake.json --activate
   python scripts/publish-page.py --host 127.0.0.1 --watch my_page.json
   python scripts/publish-page.py --host 127.0.0.1 --status
   python scripts/publish-page.py --host 127.0.0.1 --remove drive
@@ -35,6 +40,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from canary_devices import DEVICES_PREFIX, device_topic, find_devices, parse_device_id
+
 try:
     from jsonschema import Draft202012Validator
 except ImportError:  # reported by main(); the module stays importable
@@ -47,10 +55,6 @@ HEADER_PATH = REPO_ROOT / "src" / "pages" / "page_def_json.h"
 DEFAULT_PORT = 5810
 PAGES_PREFIX = "/Canary/Pages/"
 ACTIVE_PAGE_TOPIC = "/Canary/ActivePage"
-STATUS_TOPIC = "/Canary/Status/Pages"
-INFO_TOPIC = "/Canary/Status/Info"
-KEYS_TOPIC = "/Canary/Status/PageKeys"
-CURRENT_TOPIC = "/Canary/Status/CurrentPage"
 
 # Every key in src/pages/page_registry.cpp's kBuiltinPages (the board refuses a custom page under
 # any of them).
@@ -613,7 +617,21 @@ def _load_ntcore():
     return require_ntcore()
 
 
-class Board:
+def pages_for(raw, device_only):
+    """The `pages` map of one board's Status/Pages text, keyed by page key: its own pages
+    (published as "device/<key>") if `device_only`, else the common ones."""
+    try:
+        pages = json.loads(raw).get("pages", {})
+    except (ValueError, AttributeError):
+        return {}
+    if device_only:
+        return {k[len("device/") :]: v for k, v in pages.items() if k.startswith("device/")}
+    return {k: v for k, v in pages.items() if "/" not in k}
+
+
+class Server:
+    """The NT4 server, and the boards reporting to it (all of them, or the one --device names)."""
+
     def __init__(self, args):
         ntcore = _load_ntcore()
         self.inst = ntcore.NetworkTableInstance.getDefault()
@@ -630,90 +648,136 @@ class Board:
                 file=sys.stderr,
             )
             raise SystemExit(1)
-        self.status_sub = self.inst.getStringTopic(STATUS_TOPIC).subscribe("")
+        self.device = args.device
+        self.ntcore = ntcore
+        found = find_devices(ntcore, self.inst)
+        if self.device:
+            if self.device not in found:
+                print(f"WARNING: no board {self.device} is reporting (found: {', '.join(found) or 'none'})")
+            self.devices = [self.device]
+        else:
+            self.devices = found
+            if not found:
+                print(f"WARNING: no board is reporting (no {DEVICES_PREFIX}<ID>/Status/ topics)")
+        self.status_subs = {}
+        self.watch_status()
         self.publishers = {}
 
     def close(self):
         self.inst.stopClient()
 
+    def watch_status(self):
+        for device in self.devices:
+            if device not in self.status_subs:
+                topic = self.inst.getStringTopic(device_topic(device, "Status/Pages"))
+                self.status_subs[device] = topic.subscribe("")
+
+    def refresh(self):
+        """Looks for the boards again: one may have connected, or been replaced, since the start."""
+        if self.device:
+            return
+        found = find_devices(self.ntcore, self.inst)
+        if found:
+            self.devices = found
+            self.status_subs = {d: s for d, s in self.status_subs.items() if d in found}
+            self.watch_status()
+
+    def topic(self, leaf):
+        """/Canary/<leaf>, or the --device board's own."""
+        return device_topic(self.device, leaf) if self.device else f"/Canary/{leaf}"
+
     def status(self):
-        """The board's Status/Pages as a dict (the `pages` map), and the raw text it came from."""
-        raw = self.status_sub.get()
-        try:
-            return json.loads(raw).get("pages", {}), raw
-        except (ValueError, AttributeError):
-            return {}, raw
+        """{device: (pages map, the raw text it came from)}."""
+        result = {}
+        for device, sub in self.status_subs.items():
+            raw = sub.get()
+            result[device] = (pages_for(raw, self.device is not None), raw)
+        return result
 
     def publish(self, key, text, retained=False):
         pub = self.publishers.get(key)
         if pub is None:
-            topic = self.inst.getStringTopic(PAGES_PREFIX + key)
+            topic = self.inst.getStringTopic(self.topic("Pages/" + key))
             pub = topic.publishEx("string", '{"retained": true}') if retained else topic.publish()
             self.publishers[key] = pub
         pub.set(text)
         self.inst.flush()
 
     def wait_status(self, keys, before, timeout, removed=False):
-        """Waits for the board to report on each key; {key: status text or None}."""
+        """Waits for every board to report on each key; {(device, key): status text or None}."""
+        wanted = [(device, key) for device in self.devices for key in keys]
         deadline = time.time() + timeout
         result = {}
-        while time.time() < deadline:
-            pages, raw = self.status()
-            changed = raw != before[1]
-            for key in keys:
+        while time.time() < deadline and len(result) < len(wanted):
+            now = self.status()
+            for device, key in wanted:
+                pages, raw = now[device]
                 if removed:
                     if key not in pages:
-                        result[key] = "removed"
-                elif key in pages and (changed or pages[key] != before[0].get(key)):
-                    result[key] = pages[key]
-            if len(result) == len(keys):
-                break
-            time.sleep(0.1)
-        pages = self.status()[0]
-        for key in keys:
-            if key not in result:
-                result[key] = None if removed or key not in pages else pages[key]
+                        result[device, key] = "removed"
+                elif key in pages and (raw != before[device][1] or pages[key] != before[device][0].get(key)):
+                    result[device, key] = pages[key]
+            if len(result) < len(wanted):
+                time.sleep(0.1)
+        now = self.status()
+        for device, key in wanted:
+            if (device, key) not in result:
+                result[device, key] = None if removed else now[device][0].get(key)
         return result
 
+    def name(self, device, key):
+        return f"{key} [{device}]" if len(self.devices) > 1 else key
+
+    def report(self, keys, before, timeout=5.0):
+        """Prints what every board says about each key; True if all are "ok"."""
+        before_refresh = set(self.devices)
+        self.refresh()
+        for device in set(self.devices) - before_refresh:
+            before[device] = ({}, "")
+        if not self.devices:
+            for key in keys:
+                print(f"{key}: no status reported by any board", flush=True)
+            return False
+        ok = True
+        for (device, key), status in self.wait_status(keys, before, timeout).items():
+            print(f"{self.name(device, key)}: {status or 'no status reported by the board'}", flush=True)
+            ok = ok and status == "ok"
+        return ok
+
     def set_active(self, key):
-        pub = self.inst.getStringTopic(ACTIVE_PAGE_TOPIC).publish()
+        pub = self.inst.getStringTopic(self.topic("ActivePage")).publish()
         pub.set(key)
         self.inst.flush()
         self.publishers["\0active"] = pub
 
     def print_status(self, wait=3.0):
-        ntcore = _load_ntcore()
-        subs = {
-            "Info": self.inst.getStringTopic(INFO_TOPIC).subscribe(""),
-            "PageKeys": self.inst.getStringArrayTopic(KEYS_TOPIC).subscribe([]),
-            "CurrentPage": self.inst.getStringTopic(CURRENT_TOPIC).subscribe(""),
-            "Pages": self.status_sub,
-        }
-        deadline = time.time() + wait
-        while time.time() < deadline and not all(s.exists() for s in subs.values()):
-            time.sleep(0.1)
-        del ntcore
-        for name, sub in subs.items():
-            if not sub.exists():
-                print(f"{name}: <not published>")
-                continue
-            value = sub.get()
-            if isinstance(value, str) and value[:1] in "{[":
-                try:
-                    value = json.dumps(json.loads(value), indent=2, ensure_ascii=False)
-                except ValueError:
-                    pass
-            elif isinstance(value, list):
-                value = json.dumps(list(value), ensure_ascii=False)
-            print(f"{name}: {value}")
-
-
-def report(key, status):
-    if status is None:
-        print(f"{key}: no status reported by the board", flush=True)
-        return False
-    print(f"{key}: {status}", flush=True)
-    return status == "ok"
+        self.refresh()
+        if not self.devices:
+            print("no board is connected")
+        for device in self.devices:
+            print(f"device {device}:")
+            subs = {
+                "Info": self.inst.getStringTopic(device_topic(device, "Status/Info")).subscribe(""),
+                "PageKeys": self.inst.getStringArrayTopic(device_topic(device, "Status/PageKeys")).subscribe([]),
+                "CurrentPage": self.inst.getStringTopic(device_topic(device, "Status/CurrentPage")).subscribe(""),
+                "Pages": self.status_subs[device],
+            }
+            deadline = time.time() + wait
+            while time.time() < deadline and not all(s.exists() for s in subs.values()):
+                time.sleep(0.1)
+            for name, sub in subs.items():
+                if not sub.exists():
+                    print(f"{name}: <not published>")
+                    continue
+                value = sub.get()
+                if isinstance(value, str) and value[:1] in "{[":
+                    try:
+                        value = json.dumps(json.loads(value), indent=2, ensure_ascii=False)
+                    except ValueError:
+                        pass
+                elif isinstance(value, list):
+                    value = json.dumps(list(value), ensure_ascii=False)
+                print(f"{name}: {value}")
 
 
 # --- command line -------------------------------------------------------------------------
@@ -730,8 +794,12 @@ def parse_args(argv=None):
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"NT4 port (default: {DEFAULT_PORT})")
     parser.add_argument("--key", help="page key to publish under instead of the file stem (exactly one FILE)")
     parser.add_argument(
-        "--activate", action="store_true", help="make the first page the active one (/Canary/ActivePage)"
+        "--device",
+        type=parse_device_id,
+        metavar="ID",
+        help="act on one board only (/Canary/Devices/ID/...), not on every board",
     )
+    parser.add_argument("--activate", action="store_true", help="make the first page the active one (ActivePage)")
     parser.add_argument("--watch", action="store_true", help="while holding, republish a file when it changes")
     parser.add_argument(
         "--hold",
@@ -747,7 +815,7 @@ def parse_args(argv=None):
         "exits; remove it later with --remove KEY",
     )
     parser.add_argument("--check", action="store_true", help="validate only (no network) and exit 0/1")
-    parser.add_argument("--status", action="store_true", help="print the board's Info, PageKeys, CurrentPage, Pages")
+    parser.add_argument("--status", action="store_true", help="print each board's Info, PageKeys, CurrentPage, Pages")
     parser.add_argument("--remove", nargs="+", metavar="KEY", default=[], help='remove pages (publishes "")')
     parser.add_argument("--identity", default="publish-page", help="NT4 client identity (default: publish-page)")
     parser.add_argument(
@@ -793,19 +861,19 @@ def main(argv=None):
     if args.check:
         return 0
 
-    board = Board(args)
+    board = Server(args)
     ok = True
     try:
         if args.remove:
             before = board.status()
             for key in args.remove:
                 board.publish(key, "")
-            for key, status in board.wait_status(args.remove, before, 4.0, removed=True).items():
+            for (device, key), status in board.wait_status(args.remove, before, 4.0, removed=True).items():
                 if status is None:
-                    print(f"{key}: still reported by the board", flush=True)
+                    print(f"{board.name(device, key)}: still reported by the board", flush=True)
                     ok = False
                 else:
-                    print(f"{key}: removed", flush=True)
+                    print(f"{board.name(device, key)}: removed", flush=True)
             if not pages and not args.status:
                 return 0 if ok else 1
 
@@ -813,8 +881,7 @@ def main(argv=None):
             before = board.status()
             for key, path in pages.items():
                 board.publish(key, path.read_text(encoding="utf-8-sig"), args.retained)
-            for key, status in board.wait_status(list(pages), before, 5.0).items():
-                ok = report(key, status) and ok
+            ok = board.report(list(pages), before) and ok
             if args.activate:
                 first = next(iter(pages))
                 board.set_active(first)
@@ -848,7 +915,7 @@ def main(argv=None):
                     continue
                 before = board.status()
                 board.publish(key, path.read_text(encoding="utf-8-sig"), args.retained)
-                report(key, board.wait_status([key], before, 5.0)[key])
+                board.report([key], before)
     except KeyboardInterrupt:
         print()
     finally:

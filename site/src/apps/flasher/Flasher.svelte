@@ -5,6 +5,8 @@
   import { fromHex, loadManifest, type Manifest } from "../../lib/flasher/manifest.ts";
   import { Picoboot } from "../../lib/flasher/picoboot.ts";
   import { BOOTSEL_FILTER, WebUsbTransport } from "../../lib/flasher/transport_webusb.ts";
+  import { send } from "../../lib/telemetry/client.ts";
+  import type { FlashOutcome } from "../../lib/telemetry/events.ts";
 
   interface Config { publicKey: string; releaseBase: string; /** Optional: refuse signed releases older than this epoch. */ minReleaseEpoch?: number }
 
@@ -28,6 +30,11 @@
   let showProgress = $state(false);
   let trace = $state("");
   let traceEl: HTMLPreElement | undefined = $state();
+
+  /** Counts the flash. Not awaited, and never fails: nothing about the flash depends on it. */
+  function reportFlash(outcome: FlashOutcome, flashed: string | null) {
+    void send({ type: "flash", outcome, version: flashed });
+  }
 
   const setStatus = (text: string, kind: Kind = "info") => { status = text; statusKind = kind; };
 
@@ -97,6 +104,7 @@
   async function run(device: USBDevice) {
     // The choice is made on the page before connecting; read it once, and lock it for the run.
     const wantDelete = deleteLogs;
+    let release: string | null = null;
     running = true;
     started = true;
     logsNote = "";
@@ -110,13 +118,16 @@
       addTrace(`opened ${device.productName ?? "device"} (${device.vendorId.toString(16)}:${device.productId.toString(16)})`);
       setStatus("Board connected. Downloading and checking the release…");
       const { manifest, image } = await prepareRelease();
+      release = manifest.version;
       const result = await flash({ picoboot: new Picoboot(transport), manifest, image, deleteLogs: wantDelete, onProgress, onLog: addTrace, onNotice: (t) => { logsNote = t; } });
       const deleted = result.logBytesDeleted > 0 ? ` Deleted ${result.logBundlesDeleted} saved log${result.logBundlesDeleted === 1 ? "" : "s"}.` : "";
       setStatus(`Flashed version ${result.version} and verified it by reading it back.${deleted} The board is restarting; check its screen. Do not unplug it until the screen comes up.`, "ok");
+      reportFlash("ok", release);
     } catch (e) {
       const kind = e instanceof FlashError ? e.kind : "error";
       setStatus(kind === "verify" ? "Verification failed" : kind === "logs" ? "Flashed, but the saved logs were not deleted" : "Flashing did not complete", "error");
       flashError = (e as Error).message;
+      reportFlash(kind, release);
     } finally {
       await wakeLock?.release().catch(() => {});
       await transport?.close();

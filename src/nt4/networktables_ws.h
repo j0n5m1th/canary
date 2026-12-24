@@ -18,13 +18,8 @@ extern "C" {
 void nt4_start(const char *server_ip, uint16_t port, const char *client_name);
 void nt4_poll(void);
 
-// Publishes `key` as the new value of NT4_ACTIVE_PAGE_TOPIC -- the same
-// publisher this client declares for itself on connect (see
-// networktables_ws.c), just written to on demand instead of only once at
-// connect-time. A no-op while not connected. Used by src/input/gesture_router.cpp to let
-// a local swipe gesture drive page_manager's existing NT4-driven
-// switching path (see pages/page_manager.h), and by the Alert Count card's tap in
-// pages/page_manager.cpp, rather than either introducing a second, competing one.
+// Writes `key` to the common /Canary/ActivePage, and mirrors it locally, while this is the lone
+// board (nt4/nt4_solo.h); otherwise does nothing. Called only by pages/page_request.cpp.
 void nt4_set_active_page(const char *key);
 
 const char *nt4_status(void);
@@ -57,11 +52,14 @@ const char *nt4_diagnostics(void);
 // reference) if topic is invalid or the set is full -- callers that don't
 // size their use against NT4_MAX_SUBSCRIPTIONS's budget should check it.
 bool nt4_subscribe(const char *topic);
-// For a holder that never unsubscribes (the /Canary/ prefix, camera discovery,
+// For a holder that never unsubscribes (the /Canary/ inputs, camera discovery,
 // the ControlWord): the name goes in the permanent subscription, sent once per
 // connection, so page changes never re-send it (nt4/nt4_subscriptions.h).
 bool nt4_subscribe_permanent(const char *topic);
 void nt4_unsubscribe(const char *topic);
+// Forwards to nt4_topics_drop_unannounced(): forgets a value from an earlier session that this one
+// has not announced. Meaningful once the server's announces after connecting have arrived.
+void nt4_forget_unannounced(const char *name);
 
 // Defers the network flush that nt4_subscribe()/nt4_unsubscribe() would
 // otherwise send on every single call -- each one rebuilds and re-sends

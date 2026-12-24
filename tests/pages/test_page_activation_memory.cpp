@@ -702,7 +702,7 @@ static void test_ctre_swerve_restacks_when_the_display_rotates(void) {
   show_disconnected();
 }
 
-// A swipe publishes through nt4_set_active_page(). The switch must not wait on
+// A lone board's swipe writes through nt4_set_active_page(). The switch must not wait on
 // a server echo (a real server never sends one): the very next poll shows the
 // page, and the confirmed key is available straight away.
 // BEHAVIOR: PAGE-003
@@ -711,7 +711,7 @@ static void test_firmware_requested_page_switches_on_the_next_poll(void) {
   page_manager_register_camera_pages(nullptr, 0);
   show("FMS");
 
-  nt4_set_active_page("Swerve");  // what handle_swipe_navigation() does
+  nt4_set_active_page("Swerve");  // a lone board's write
   page_manager_poll();
   TEST_ASSERT_EQUAL_STRING("Swerve", page_manager_active_page_key());
 
@@ -5132,28 +5132,24 @@ static void test_a_request_made_while_diagnostics_was_open_does_not_override_the
   show("FMS");
 }
 
-// A swipe whose publish fails leaves no request outstanding: the next swipe steps from the page on
-// screen, and no slide is recorded for a page change that is not coming.
+// A swipe is the board's own choice, so it moves the page even when the lone board's write of it to
+// /Canary/ActivePage is not sent.
 // BEHAVIOR: PAGE-008
-static void test_a_failed_swipe_request_is_not_the_navigation_position(void) {
+static void test_a_swipe_that_could_not_be_written_still_moves_the_page(void) {
   page_manager_register_custom_pages(nullptr, 0);
   page_manager_register_camera_pages(nullptr, 0);
   show("FMS");
   run_lvgl(kDurationMs + 100);
   swipe_navigation_take_slide();  // spend any hint
 
-  fake_nt4_set_active_page_send_fails(1);
+  fake_nt4_set_active_page_send_fails(1);  // the swipe is the board's own, sent or not
   page_manager_request_page("Field", page_transition::Direction::kLeft);
   fake_nt4_set_active_page_send_fails(0);
-  TEST_ASSERT_EQUAL_STRING("FMS", page_manager_navigation_key());
-  TEST_ASSERT_EQUAL_INT(static_cast<int>(page_transition::Direction::kNone),
-                        static_cast<int>(swipe_navigation_take_slide()));
-  page_manager_poll();
-  TEST_ASSERT_EQUAL_STRING("FMS", page_manager_active_page_key());
-
-  // The same swipe, sent, is the position.
-  page_manager_request_page("Field", page_transition::Direction::kLeft);
   TEST_ASSERT_EQUAL_STRING("Field", page_manager_navigation_key());
+  page_manager_poll();
+  TEST_ASSERT_EQUAL_STRING("Field", page_manager_active_page_key());
+  // The request moves on, which ends the choice for the tests that follow.
+  show("Field");
   show("FMS");
 }
 
@@ -5310,7 +5306,7 @@ int main(void) {
   RUN_TEST(test_diagnostics_stays_through_a_connection_change_and_leaving_follows_the_state);
   RUN_TEST(test_leaving_diagnostics_falls_back_and_only_the_menus_diagnostics_is_held);
   RUN_TEST(test_a_request_made_while_diagnostics_was_open_does_not_override_the_return);
-  RUN_TEST(test_a_failed_swipe_request_is_not_the_navigation_position);
+  RUN_TEST(test_a_swipe_that_could_not_be_written_still_moves_the_page);
   RUN_TEST(test_show_page_returns_false_for_a_page_whose_activation_is_rejected);
   RUN_TEST(test_a_refused_held_page_holds_nothing);
   RUN_TEST(test_the_navigation_key_follows_a_request_then_the_page_on_screen);

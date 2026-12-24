@@ -6,8 +6,11 @@
 
 #include "diagnostics_splash.h"
 
+#include <cstdio>
+
 #include "widgets/nothrow_new.h"
 
+#include "identity/device_identity.h"
 #include "network/network_candidates.h"
 #include "nt4/networktables_ws.h"
 #include "tusb.h"
@@ -40,8 +43,8 @@ void connection_splash_fetch(LVConnectionSplashModel *out) {
   canary_network_state(&probe);
 
   *out = LVConnectionSplashModel{};
-  // A candidate is locked only once an NT4 connection has been up, so locked means "this is a re-connect".
-  out->reconnecting = probe.locked;
+  std::snprintf(out->device_id, sizeof(out->device_id), "%s", device_id());
+  out->reconnecting = probe.has_connected;
   out->usb_ready = tud_ready();
   out->candidate_count = (uint8_t)kNetworkCandidateCount;
   out->current = (uint8_t)probe.index;
@@ -51,8 +54,8 @@ void connection_splash_fetch(LVConnectionSplashModel *out) {
                           : (uint32_t)(probe.microseconds_left / 1000000);
   out->state = splash_state(nt4_state());
   for (size_t i = 0; i < kNetworkCandidateCount && i < LVConnectionSplashModel::kMaxServers; ++i) {
-    out->candidates[i].label = kNetworkCandidates[i].label;
-    ip4addr_ntoa_r(&kNetworkCandidates[i].server_ip, out->candidates[i].ip,
+    out->candidates[i].label = g_network_candidates[i].label;
+    ip4addr_ntoa_r(&g_network_candidates[i].server_ip, out->candidates[i].ip,
                    sizeof(out->candidates[i].ip));
   }
 }

@@ -78,7 +78,7 @@ def main() -> None:
     inst = NetworkTableInstance.getDefault()
     # pyntcore signature: startServer(persist_filename, listen_address,
     # port3, port4). Empty listen_address = listen on any interface, so the
-    # board reaching this host at 192.168.7.2 connects the same way a local
+    # board reaching this host over its USB link connects the same way a local
     # client on 127.0.0.1 does.
     inst.startServer("networktables.json", "", 1735, args.port)
 

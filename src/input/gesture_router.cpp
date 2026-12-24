@@ -64,15 +64,15 @@ static page_transition::Direction swipe_transition_direction(BoardGesture gestur
 // up/down steps to the next/previous tier in that cyclic order, resuming whatever page was last
 // shown there, or that tier's first page the first time. Only while NT4-connected, matching page
 // selection being meaningless while disconnected. Rather than switch pages directly, this asks the
-// page manager to request the resolved key (page_manager_request_page(): published to
-// NT4_ACTIVE_PAGE_TOPIC, where page_manager_poll() picks it up): a second, locally-driven
-// switching path would just get overwritten by that same poll.
+// page manager to request the resolved key (page_manager_request_page(), page_request_swipe()),
+// where page_manager_poll() picks it up: a second, locally-driven switching path would just get
+// overwritten by that same poll.
 //
-// The swipe itself does not wait on the network: the request is cached locally at once (a server
-// doesn't echo a client's own publish back) and page_manager_poll(), later in the same main-loop
-// iteration, switches. What lags is the page on screen; "where the user is" is the page
-// manager's navigation key (page_manager_navigation_key()): the page just requested, else the page
-// on screen, so a second swipe fired before the first lands steps from the first's target.
+// The swipe itself does not wait on the network: the request is held on this board at once and
+// page_manager_poll(), later in the same main-loop iteration, switches. What lags is the page on
+// screen; "where the user is" is the page manager's navigation key (page_manager_navigation_key()):
+// the page just requested, else the page on screen, so a second swipe fired before the first lands
+// steps from the first's target.
 static void handle_swipe_navigation(BoardGesture gesture) {
   if (!nt4_is_connected()) {
     // No page can be selected without a server.

@@ -96,7 +96,7 @@ The write-back kinds publish values to the robot. They share one contract:
 - A swipe or a touch that only woke the dark screen never clicks a widget (`lv_click_guard`). LVGL
   sends a click to the object where a press began whenever the finger lifts without a scroll, and a
   page is never scrollable, so without the guard a swipe starting on a widget would fire it.
-- Dynamic publishers come from a pool of 9 slots (`NT4_DYNAMIC_PUBLISHER_MAX`), matching the 9-widget page limit
+- Dynamic publishers come from a pool of 11 slots (`NT4_DYNAMIC_PUBLISHER_MAX`): the 9-widget page limit, and two for a log save's turn signals
   (`nt4_publish_bool_*`, `nt4_publish_string_*`, `nt4_publish_double_*` declared in
   `src/nt4/nt4_publish.h`, implemented in `src/nt4/nt4_publishers.c`). The widget's
   constructor claims a slot and its destructor releases it. The page manager always finishes

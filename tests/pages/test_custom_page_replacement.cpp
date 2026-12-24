@@ -18,6 +18,7 @@
 #include "lvgl.h"
 
 #include "board/board_info.h"
+#include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
 #include "nt4/nt4_subscriptions.h"
 #include "nt4/nt4_topics.h"
@@ -105,6 +106,26 @@ void publish(uint32_t id, const std::string &text) {
   nt4_binary_frame_stats_t stats = {};
   TEST_ASSERT_TRUE(nt4_binary_frame_apply(reinterpret_cast<const uint8_t *>(frame.data()),
                                           frame.size(), &stats));
+}
+
+// A page addressed to this board alone.
+void announce_own(uint32_t id, const char *key) {
+  char buf[256];
+  snprintf(buf, sizeof(buf),
+           "[{\"method\":\"announce\",\"params\":{\"name\":\"%s%s\",\"id\":%lu,"
+           "\"type\":\"json\",\"properties\":{}}}]",
+           device_topic(DEVICE_TOPIC_PAGES_PREFIX), key, (unsigned long)id);
+  nt4_announce_apply_text(buf);
+}
+
+std::string status() {
+  char out[600] = "";
+  page_loader_format_status(out, sizeof(out));
+  return out;
+}
+
+bool status_has(const char *member) {
+  return status().find(member) != std::string::npos;
 }
 
 // A valid page with one numeric widget reading `topic`, and a boolean reading /Robot/Ok when `two`.
@@ -377,6 +398,119 @@ static void test_replacing_a_page_off_screen_leaves_the_page_on_screen_alone(voi
   TEST_ASSERT_FALSE(subscribed("/Robot/Speed"));
 }
 
+// Several boards: a board's own page takes a common page's key over, on screen too, and gives it
+// back when it goes.
+// BEHAVIOR: MULTI-004
+static void test_this_boards_own_page_replaces_the_common_one_of_its_key_while_on_screen(void) {
+  show_custom_page(1, "Shot", page_json(10, "Common", "/Robot/Common"));
+  TEST_ASSERT_TRUE(on_screen_shows("Common"));
+
+  announce_own(2, "Shot");
+  publish(2, page_json(10, "Mine", "/Robot/Mine"));
+  poll_at(g_now + 10);
+  TEST_ASSERT_EQUAL_STRING("Shot", active_key());
+  TEST_ASSERT_TRUE(on_screen_shows("Mine"));
+  TEST_ASSERT_FALSE(on_screen_shows("Common"));
+  TEST_ASSERT_TRUE(subscribed("/Robot/Mine"));
+  TEST_ASSERT_FALSE(subscribed("/Robot/Common"));
+  expect_mounted_page_is_the_tiers_copy("Shot");
+  TEST_ASSERT_EQUAL_UINT(1, custom_page_count());
+  TEST_ASSERT_TRUE_MESSAGE(status_has("\"device/Shot\":\"ok\""), status().c_str());
+  TEST_ASSERT_TRUE_MESSAGE(
+      status_has("\"Shot\":\"not shown: this device has its own page \\\"Shot\\\"\""),
+      status().c_str());
+
+  publish(2, "");  // removed: the common page is back
+  poll_at(g_now + 10);
+  TEST_ASSERT_EQUAL_STRING("Shot", active_key());
+  TEST_ASSERT_TRUE(on_screen_shows("Common"));
+  TEST_ASSERT_TRUE(subscribed("/Robot/Common"));
+  TEST_ASSERT_FALSE(subscribed("/Robot/Mine"));
+  expect_mounted_page_is_the_tiers_copy("Shot");
+  TEST_ASSERT_TRUE_MESSAGE(status_has("\"Shot\":\"ok\""), status().c_str());
+}
+
+// A reconnect re-sends every definition: the hidden common page is still reported hidden, and a
+// change to it does not touch the screen.
+static void test_republishing_the_hidden_common_page_leaves_screen_and_status_alone(void) {
+  announce_own(2, "Shot");
+  publish(2, page_json(10, "Mine", "/Robot/Mine"));
+  show_custom_page(1, "Shot", page_json(10, "Common", "/Robot/Common"));
+  TEST_ASSERT_TRUE(on_screen_shows("Mine"));
+
+  publish(1, page_json(10, "Common", "/Robot/Common"));  // identical, as on a reconnect
+  poll_at(g_now + 600);
+  TEST_ASSERT_TRUE_MESSAGE(status_has("\"Shot\":\"not shown"), status().c_str());
+  publish(1, page_json(10, "Changed", "/Robot/Common"));
+  poll_at(g_now + 600);
+  TEST_ASSERT_TRUE_MESSAGE(status_has("\"Shot\":\"not shown"), status().c_str());
+  TEST_ASSERT_TRUE(on_screen_shows("Mine"));
+  TEST_ASSERT_EQUAL_INT(0, g_container_deletes);
+}
+
+// BEHAVIOR: MULTI-004
+static void test_this_boards_own_page_wins_an_order_clash(void) {
+  announce(1, "Alpha");
+  publish(1, page_json(10, "Common", "/Robot/Common"));
+  announce_own(2, "Zulu");
+  publish(2, page_json(10, "Mine", "/Robot/Mine"));
+  poll_at(g_now + 10);
+  size_t count = 0;
+  const PageDescriptor *pages = page_loader_pages(&count);
+  TEST_ASSERT_EQUAL_UINT(1, count);
+  TEST_ASSERT_EQUAL_STRING("Zulu", pages[0].key);
+  TEST_ASSERT_TRUE_MESSAGE(
+      status_has("\"Alpha\":\"not shown: order 10 is already used by \\\"Zulu\\\"\""),
+      status().c_str());
+}
+
+// A robot program restarted without its per-board setting: the old value must not go on overriding
+// the common one. One the new session announces again is kept.
+static void test_the_reconnect_sweep_drops_this_boards_settings_the_server_no_longer_has(void) {
+  const char *accent = device_topic(DEVICE_TOPIC_ACCENT_COLOR);
+  const char *orientation = device_topic(DEVICE_TOPIC_RENDER_ORIENTATION);
+  auto announce_name = [](uint32_t id, const char *name) {
+    char buf[256];
+    snprintf(buf, sizeof(buf),
+             "[{\"method\":\"announce\",\"params\":{\"name\":\"%s\",\"id\":%lu,"
+             "\"type\":\"string\",\"properties\":{}}}]",
+             name, static_cast<unsigned long>(id));
+    nt4_announce_apply_text(buf);
+  };
+  announce_name(40, accent);
+  announce_name(41, orientation);
+  TEST_ASSERT_TRUE(nt4_topics_set_string(40, "#ff0000", 7));
+  TEST_ASSERT_TRUE(nt4_topics_set_string(41, "portrait", 8));
+
+  drive_fake_set_connected(false);
+  nt4_topics_forget_ids();
+  poll_at(g_now + 10);
+  drive_fake_set_connected(true);
+  const uint32_t reconnected_ms = g_now + 10;
+  poll_at(reconnected_ms);
+  announce_name(50, orientation);
+  poll_at(reconnected_ms + PAGE_LOADER_SWEEP_MIN_MS + PAGE_LOADER_SWEEP_QUIET_MS);
+
+  char value[32] = {};
+  TEST_ASSERT_FALSE(nt4_get_string(accent, value, sizeof(value)));
+  TEST_ASSERT_TRUE(nt4_get_string(orientation, value, sizeof(value)));
+}
+
+// The status says why a page is hidden now, not why it first was.
+static void test_a_hidden_pages_status_follows_the_reason(void) {
+  announce(1, "Alpha");
+  publish(1, page_json(10, "Alpha", "/Robot/Alpha"));
+  announce(3, "Shot");
+  publish(3, page_json(10, "Common", "/Robot/Common"));
+  announce_own(2, "Shot");
+  publish(2, page_json(20, "Mine", "/Robot/Mine"));
+  poll_at(g_now + 10);
+  TEST_ASSERT_TRUE_MESSAGE(status_has("\"Shot\":\"not shown: this device"), status().c_str());
+  publish(2, "");
+  poll_at(g_now + 10);
+  TEST_ASSERT_TRUE_MESSAGE(status_has("\"Shot\":\"not shown: order 10"), status().c_str());
+}
+
 int main(void) {
   lv_init();
   lv_tick_set_cb(tick_cb);
@@ -395,5 +529,10 @@ int main(void) {
   RUN_TEST(test_removing_the_page_on_screen_shows_the_fallback_and_frees_its_slot_after);
   RUN_TEST(test_a_reconnect_sweep_removing_the_page_on_screen_shows_the_fallback);
   RUN_TEST(test_replacing_a_page_off_screen_leaves_the_page_on_screen_alone);
+  RUN_TEST(test_this_boards_own_page_replaces_the_common_one_of_its_key_while_on_screen);
+  RUN_TEST(test_republishing_the_hidden_common_page_leaves_screen_and_status_alone);
+  RUN_TEST(test_this_boards_own_page_wins_an_order_clash);
+  RUN_TEST(test_the_reconnect_sweep_drops_this_boards_settings_the_server_no_longer_has);
+  RUN_TEST(test_a_hidden_pages_status_follows_the_reason);
   return UNITY_END();
 }

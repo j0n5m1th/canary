@@ -6,7 +6,7 @@ Background: the radio (a VH-109,
 `http://10.TE.AM.1/status`, plain JSON, no auth) lives on the wired field/robot
 segment, reachable from the Systemcore's `eth0`. A device plugged into the
 Systemcore over USB (or joined to its WiFi AP) lands on its own isolated
-subnet (e.g. 192.168.7.0/24 on `usb2`). The kernel has `ip_forward=1`, but the
+subnet (a Canary board's own /29, on an adapter the image names `ethadaptN`). The kernel has `ip_forward=1`, but the
 `iptables` `FORWARD` chain policy is `DROP` with no accept rule between those
 subnets and `eth0`, so a packet toward the radio is dropped before routing
 matters. That is the *only* thing standing in the way here: a USB-attached
@@ -17,8 +17,8 @@ hits the same rule).
 This script installs the narrowest rule that closes that gap, matching the
 radio's own address and port 80 only:
 
-  * New packets from a USB-gadget interface (`usb0`/`usb1`/`usb2`) or the
-    Systemcore's own WiFi AP (`wlan0`) toward <radio-ip> tcp/80 are accepted
+  * New packets from a USB network adapter (`ethadaptN`, or `usbN` when the image did
+    not rename it) or the Systemcore's own WiFi AP (`wlan0`) toward <radio-ip> tcp/80 are accepted
     on FORWARD.
   * Return traffic for those connections (ESTABLISHED,RELATED) is accepted.
   * Those connections are MASQUERADEd on `eth0`, so the radio's reply (whose
@@ -49,7 +49,7 @@ import ipaddress
 import re
 import sys
 
-from systemcore_conn import add_connection_args, connect
+from systemcore_conn import DEVICE_INTERFACES, add_connection_args, connect
 
 CHAIN = "ROBOT-SEGMENT-FWD"
 # The image ships both `iptables` and `iptables-legacy`; on the current image
@@ -120,23 +120,21 @@ $IPT -F {chain}
 $IPT -A {chain} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
 $IPT -A {chain} -p tcp -d "$RADIO_IP" --dport 80 -m conntrack --ctstate NEW -j ACCEPT
 
-# Jump into it from FORWARD in both directions, for both source kinds:
-#  - outbound:  from a USB-gadget interface (usb+) or the WiFi AP (wlan0)
-#    toward eth0 (the NEW rule below decides what may start; anything else
-#    falls through to DROP).
-#  - inbound:   from eth0 back toward those interfaces, so the reply packets
-#    of accepted connections reach the ESTABLISHED,RELATED rule above. Without
-#    this jump the replies never enter the chain and the FORWARD policy DROP
-#    kills them -- the request goes out and nothing ever comes back.
-# Inbound NEW packets fall through the chain (no match) and are still dropped.
-$IPT -C FORWARD -i usb+ -o eth0 -j {chain} 2>/dev/null || \\
-    $IPT -I FORWARD -i usb+ -o eth0 -j {chain}
-$IPT -C FORWARD -i eth0 -o usb+ -j {chain} 2>/dev/null || \\
-    $IPT -I FORWARD -i eth0 -o usb+ -j {chain}
-$IPT -C FORWARD -i wlan0 -o eth0 -j {chain} 2>/dev/null || \\
-    $IPT -I FORWARD -i wlan0 -o eth0 -j {chain}
-$IPT -C FORWARD -i eth0 -o wlan0 -j {chain} 2>/dev/null || \\
-    $IPT -I FORWARD -i eth0 -o wlan0 -j {chain}
+# Jump into it from FORWARD in both directions, for every kind of interface a device
+# can be on: a USB adapter (ethadapt+ once the image has renamed it, usb+ if not) or
+# the WiFi AP (wlan0).
+#  - outbound: toward eth0 (the NEW rule above decides what may start; anything
+#    else falls through to DROP).
+#  - inbound:  from eth0 back, so the reply packets of accepted connections reach the
+#    ESTABLISHED,RELATED rule. Without this jump the replies never enter the chain
+#    and the FORWARD policy DROP kills them -- the request goes out and nothing ever
+#    comes back. Inbound NEW packets fall through the chain and are still dropped.
+for DEV in {interfaces}; do
+    $IPT -C FORWARD -i "$DEV" -o eth0 -j {chain} 2>/dev/null || \\
+        $IPT -I FORWARD -i "$DEV" -o eth0 -j {chain}
+    $IPT -C FORWARD -i eth0 -o "$DEV" -j {chain} 2>/dev/null || \\
+        $IPT -I FORWARD -i eth0 -o "$DEV" -j {chain}
+done
 
 # Masquerade the board's requests on eth0 so the radio's reply returns to us.
 $IPT -t nat -C POSTROUTING -o eth0 -d "$RADIO_IP" -p tcp --dport 80 -j MASQUERADE 2>/dev/null || \\
@@ -206,7 +204,7 @@ def main():
         run(
             client,
             f"sudo tee {HELPER_PATH} > /dev/null",
-            stdin_text=HELPER_CONTENT.format(radio_ip=radio_ip, chain=CHAIN),
+            stdin_text=HELPER_CONTENT.format(radio_ip=radio_ip, chain=CHAIN, interfaces=" ".join(DEVICE_INTERFACES)),
         )
         run(client, f"sudo chmod 0755 {HELPER_PATH}")
 
@@ -248,9 +246,9 @@ def run_e2e_test(client, radio_ip):
     if out.strip() != "0":
         print("  ip netns unavailable on this image -- skipping (fix is still applied).")
         return
-    rc, out, _ = run(client, "ip -o link show usb2 >/dev/null 2>&1; echo $?", check=False)
+    rc, out, _ = run(client, "ip -o link show ethadapt99 >/dev/null 2>&1; echo $?", check=False)
     if out.strip() == "0":
-        print("  usb2 already exists (a real board is attached) -- skipping the stand-in test.")
+        print("  ethadapt99 already exists -- skipping the stand-in test.")
         return
 
     # The "board" fetcher, written to its own file to avoid nested shell quoting.
@@ -271,22 +269,22 @@ def run_e2e_test(client, radio_ip):
     e2e_path = f"{tmpdir}/e2e.sh"
     run(client, f"sudo tee {board_path} > /dev/null", stdin_text=board_py, check=False)
 
-    # NOTE: the veth host end is deliberately named "usb2" so it matches the
-    # "-i usb+" rule exactly, exercising the real match rather than a looser one.
+    # NOTE: the veth host end is deliberately named "ethadapt99" so it goes through the
+    # "-i ethadapt+" rule a real board's adapter does; 99 is out of the udev rule's way.
     test_sh = """#!/bin/sh
 set -e
 ip netns add rsftest
 ip link add rsf-h type veth peer name rsf-n
-ip link set rsf-h name usb2
-ip addr add 192.168.7.2/24 dev usb2
-ip link set usb2 up
+ip link set rsf-h name ethadapt99
+ip addr add 192.168.250.2/30 dev ethadapt99
+ip link set ethadapt99 up
 ip link set rsf-n netns rsftest
 ip netns exec rsftest sh -c '
   ip link set lo up
   ip link set rsf-n name eth0
-  ip addr add 192.168.7.1/24 dev eth0
+  ip addr add 192.168.250.1/30 dev eth0
   ip link set eth0 up
-  ip route add default via 192.168.7.2
+  ip route add default via 192.168.250.2
   python3 {board_path}
 '
 """.replace("{board_path}", board_path)
@@ -297,10 +295,10 @@ ip netns exec rsftest sh -c '
         print("  !! The forwarded request did not round-trip. Inspect the output above.")
     else:
         print("  Forwarding confirmed: the 'board' reached the radio through the FORWARD chain.")
-    # Clean up whatever the test created (the host veth end is now named usb2).
+    # Clean up whatever the test created (the host veth end is now named ethadapt99).
     run(
         client,
-        f"sudo ip netns del rsftest 2>/dev/null; sudo ip link del usb2 2>/dev/null; sudo rm -rf {tmpdir}; true",
+        f"sudo ip netns del rsftest 2>/dev/null; sudo ip link del ethadapt99 2>/dev/null; sudo rm -rf {tmpdir}; true",
         check=False,
     )
 

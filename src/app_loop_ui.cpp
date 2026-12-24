@@ -21,6 +21,8 @@
 #include "log_store/log_triggers.h"
 #include "orientation/render_orientation_feed.h"
 #include "pages/diagnostics_exit.h"
+#include "nt4/nt4_solo.h"
+#include "pages/excluded_pages_feed.h"
 #include "pages/page_loader.h"
 #include "pages/page_manager.h"
 #include "system_menu/system_menu.h"
@@ -41,10 +43,12 @@ uint32_t app_loop_ui_step(uint32_t now_ms) {
   LOOP_PROFILE_MARK(kProfCustomPages);
   boot_trace_mark("loop: bootsel_poll");
   bootsel_trigger_poll();
+  nt4_solo_poll(now_ms);
   LOOP_PROFILE_MARK(kProfBootsel);
   boot_trace_mark("loop: accent_poll");
   accent_color_feed_poll();
   render_orientation_feed_poll();
+  excluded_pages_feed_poll();
   boot_trace_mark("loop: board_poll");
 
   // While the Robot-contact lock holds the touchscreen is off (ADR 0007): the edge handling and the

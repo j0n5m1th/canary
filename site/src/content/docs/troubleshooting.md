@@ -84,5 +84,6 @@ unplug it, hold the BOOT button and plug it back in.
 
 ## A custom page does not appear
 
-Read `/Canary/Status/Pages`: the board reports there why it refused a page. The
+Read `/Canary/Status/Pages` (with several boards, `/Canary/Devices/<id>/Status/Pages`): the board
+reports there why it refused a page. The
 [page builder](/builder/) runs the same checks and shows the same errors before you publish.

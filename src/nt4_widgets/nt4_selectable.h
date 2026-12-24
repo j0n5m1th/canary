@@ -105,7 +105,7 @@ enum class SelectableTapResult : uint8_t {
 //   <topic>/default          string
 // through ONE prefix subscription to "<topic>/" (every subscription this board
 // sends is a prefix match): 1 of the page's 9 subscription slots
-// (NT4_MAX_SUBSCRIPTIONS is 14: 3 permanent + 9 per page + 2 spare), released
+// (the budget is at NT4_MAX_SUBSCRIPTIONS), released
 // in the destructor only if its subscribe was granted, plus one dynamic string
 // publisher, <topic>/selected/tune (retained). Up to four selectables fit on a
 // page by layout (each is a one-row card; a page is capped at

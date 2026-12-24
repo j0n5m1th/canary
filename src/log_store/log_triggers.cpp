@@ -2,6 +2,7 @@
 
 #include "bootsel/bootsel_trigger_policy.h"
 #include "debug_log.h"
+#include "identity/device_identity.h"
 #include "log_store/log_auto_capture.h"
 #include "log_store/log_export.h"
 #include "log_store/log_fetch.h"
@@ -27,26 +28,58 @@ constexpr const char kDevLogSaveTopic[] = "/Canary/LogSave";
 constexpr const char kDevLogExportTopic[] = "/Canary/LogExport";
 constexpr const char kDevMatchTopic[] = "/Canary/DevMatch";
 
+#if !CANARY_RELEASE
+// One trigger topic and the common one that asks every board the same.
+struct DevTrigger {
+  nt4_topic_ref_t common_ref;
+  nt4_topic_ref_t device_ref;
+  bootsel_trigger::Policy common_policy;
+  bootsel_trigger::Policy device_policy;
+  // The policies answer for as long as a topic reads true; a press is the change to true, or a
+  // topic left there would save again each time the last save ended.
+  bool common_asked = false;
+  bool device_asked = false;
+
+  bool fired(const char *common_name, device_topic_t device_name, uint32_t t) {
+    bool common = false;
+    bool device = false;
+    const bool have_common = nt4_get_bool_ref(&common_ref, common_name, &common);
+    const bool have_device = nt4_get_bool_ref(&device_ref, device_topic(device_name), &device);
+    // Both policies see every poll, whichever fires.
+    const bool ask_common = common_policy.update(nt4_is_connected(), have_common, common, t);
+    const bool ask_device = device_policy.update(nt4_is_connected(), have_device, device, t);
+    const bool pressed = (ask_common && !common_asked) || (ask_device && !device_asked);
+    common_asked = ask_common;
+    device_asked = ask_device;
+    return pressed;
+  }
+};
+#endif
+
 // Development builds only, like /Canary/BootselMode: /Canary/LogSave and /Canary/LogExport (booleans) press
 // the System menu's two rows from a script, so the feature can be exercised on a board nobody is touching.
-// A release image does not read them (it does not even subscribe to the /Canary/ prefix).
+// The same names under /Canary/Devices/<id>/ ask one board only.
+// A release image does not read them (it does not even subscribe to them).
 void dev_trigger_poll(uint32_t t) {
 #if !CANARY_RELEASE
-  static nt4_topic_ref_t s_save_ref;
-  static nt4_topic_ref_t s_export_ref;
-  static bootsel_trigger::Policy s_save_policy;
-  static bootsel_trigger::Policy s_export_policy;
-  bool value = false;
-  bool have = nt4_get_bool_ref(&s_save_ref, kDevLogSaveTopic, &value);
-  if (s_save_policy.update(nt4_is_connected(), have, value, t) && !log_fetch_running()) {
+  static bool s_subscribed = false;
+  if (!s_subscribed) {
+    s_subscribed = true;
+    nt4_subscribe_permanent(kDevLogSaveTopic);
+    nt4_subscribe_permanent(kDevLogExportTopic);
+    nt4_subscribe_permanent(kDevMatchTopic);
+    nt4_subscribe_permanent(device_topic(DEVICE_TOPIC_PREFIX));
+  }
+  static DevTrigger s_save;
+  static DevTrigger s_export;
+  if (s_save.fired(kDevLogSaveTopic, DEVICE_TOPIC_LOG_SAVE, t) && !log_fetch_running()) {
     log_fetch_clear();
     const Failure started = log_fetch_start();  // the reason is the call's own, not the getter's
     if (started != Failure::kOk) {
       debug_log_linef("[LogFetch] /Canary/LogSave refused: %s", log_fetch::failure_text(started));
     }
   }
-  have = nt4_get_bool_ref(&s_export_ref, kDevLogExportTopic, &value);
-  if (s_export_policy.update(nt4_is_connected(), have, value, t) && !log_fetch_running()) {
+  if (s_export.fired(kDevLogExportTopic, DEVICE_TOPIC_LOG_EXPORT, t) && !log_fetch_running()) {
     // Same gate as the System menu's row (src/system_menu/system_menu.cpp) and the remote BOOTSEL
     // trigger (src/bootsel/bootsel_trigger.cpp): export drops the board off the network, so it
     // must never start while the robot is enabled.

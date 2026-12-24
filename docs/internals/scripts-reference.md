@@ -231,10 +231,17 @@ to check on the board) and the rules past savings settled are in
 `tests/scripts/test_memory_map.py` (run by `run-tests.py`) covers the map parser, the grouping rules and the
 compare logic.
 
+## `scripts/canary_devices.py`
+
+Not run on its own. `publish-page.py`, `trigger-bootsel.py` and `dev/page-soak.py` import it to find
+boards on an NT4 server, by Device ID, from those that publish a `Status/` topic, so an ID that only robot
+code writes to does not count.
+
 ## `scripts/trigger-bootsel.py`
 
 Reboots a running, NT4-connected board into USB BOOTSEL mode over NT4, instead of a press of the
-BOOT button. It publishes `/Canary/BootselMode = true` (see [docs/nt4-api.md](../nt4-api.md)'s
+BOOT button. It publishes `/Canary/BootselMode = true`, or with `--device <id>` that board's own
+`/Canary/Devices/<id>/BootselMode` (see [docs/nt4-api.md](../nt4-api.md)'s
 "Remote BOOTSEL entry" section and `src/bootsel/bootsel_trigger.h`), waits for the mass-storage
 drive to mount on this computer, then un-publishes the topic. Needs `pyntcore`
 (`scripts/requirements.txt`).
@@ -244,6 +251,10 @@ Usage:
 ```
 python ./scripts/trigger-bootsel.py --host <nt4-server-ip>
 ```
+
+With [more than one board](../nt4-api.md#more-than-one-canary), pass `--device <id>` for one board or
+`--all` for every board. With neither, and two or more boards on the server, the script refuses and
+lists their ids.
 
 `--host` is the NT4 *server* the board connects to (the robot or Systemcore address, or
 `127.0.0.1` for a local WPILib sim), not the board's own address. It works only on a development
@@ -276,7 +287,7 @@ This script checks for the presence of a USB Ethernet adapter and prints the rel
 
 ## `scripts/host-check.py`
 
-Quick host connectivity check for a connected USB Ethernet adapter — identifies the board's own USB network adapter (`scripts/usb_adapter.py`'s shared heuristic), then actually pings the board itself (guessing its address as the `.1` host in that adapter's `/24`, since the firmware deliberately advertises no DHCP gateway) rather than just checking that some adapter enumerated.
+Quick host connectivity check for a connected USB Ethernet adapter — identifies the board's own USB network adapter (`scripts/usb_adapter.py`'s shared heuristic), then actually pings the board itself (taking its address as the first one in the `/29` the board leased that adapter, since the firmware deliberately advertises no DHCP gateway) rather than just checking that some adapter enumerated.
 
 Usage:
 
@@ -295,7 +306,7 @@ WebSocket handshake without a full robot program.
 Usage:
 
 ```
-python scripts/nt4-handshake-check.py --host 192.168.7.2 --port 5810
+python scripts/nt4-handshake-check.py --host <this-computer-on-the-board-link> --port 5810
 ```
 
 ## `scripts/nt4-client.py`
@@ -318,7 +329,7 @@ Usage:
 ```
 python scripts/nt4-client.py --host 127.0.0.1 list
 python scripts/nt4-client.py --host 127.0.0.1 set /FMSInfo/IsRedAlliance true --type boolean
-python scripts/nt4-client.py --host 127.0.0.1 watch /Canary/Status/DebugLog --duration 15
+python scripts/nt4-client.py --host 127.0.0.1 watch /Canary/Devices/<id>/Status/DebugLog --duration 15
 ```
 
 Requires `pip install -r scripts/requirements.txt` (`pyntcore`).
@@ -329,8 +340,10 @@ Validates and publishes [custom pages](../custom-pages.md). Each `FILE` is one p
 key is the file's stem, or `--key`). Before anything is published, the script checks it against
 the same rules the board applies: `docs/nt4-pages.schema.json`, plus the cross-field rules a schema
 cannot say (cells inside the grid, no overlap, `min < max`, byte limits). It then publishes the
-page as the string topic `/Canary/Pages/<key>` and prints the board's verdict for each page from
-`/Canary/Status/Pages`. Problems print as `file: path: reason`, the same shape as the board's own
+page as the string topic `/Canary/Pages/<key>` and prints each connected board's verdict from its
+`Status/Pages`. With `--device <id>` it publishes under that board's own topics, and `--activate`,
+`--remove` and `--status` act on that board only. `publish-page.py`, `trigger-bootsel.py` and
+`dev/page-soak.py` find the boards through `scripts/canary_devices.py`. Problems print as `file: path: reason`, the same shape as the board's own
 status text.
 
 ```
@@ -410,7 +423,7 @@ before the workload started, and `--top` sets the rows per table. It needs `arm-
 
 Installs (or removes), over SSH, the udev-rule fix for the Systemcore's hot-plug IP-assignment
 limitation (see [USB and networking](../architecture.md#usb-and-networking)). Check that it applies
-first: a Board that lands on `usb2` never needs it (the `systemcore-remote` skill explains). Needs
+first: a Board the image renames `ethadaptN` never needs it (the `systemcore-remote` skill explains). Needs
 `paramiko` (`scripts/requirements.txt`).
 
 Usage:
@@ -424,7 +437,7 @@ Both accept `--host`/`--user`/`--password`/`--hostkey` overrides; see `--help`.
 
 ## `scripts/systemcore/systemcore_radio_forward_apply.py` / `scripts/systemcore/systemcore_radio_forward_rollback.py`
 
-Over SSH, add (or remove) one narrow Systemcore firewall rule chain so a USB- or WiFi-attached board can reach the FRC radio's HTTP status endpoint (`--radio-ip`; `--no-e2e-test` skips the end-to-end check). Same connection options as the hot-plug scripts.
+Over SSH, add (or remove) one narrow Systemcore firewall rule chain so a USB- or WiFi-attached board can reach the FRC radio's HTTP status endpoint (`--radio-ip`; `--no-e2e-test` skips the end-to-end check). Same connection options as the hot-plug scripts. The rule covers USB network adapters (`ethadaptN` or `usbN`) and the WiFi AP. Run apply again over an older install to update its rules.
 
 ## `scripts/systemcore/sniff_1740.py`
 
@@ -451,7 +464,7 @@ Each prints its usage with `--help`, and each needs `pyntcore` (`scripts/require
 
 | Script | What it does |
 | --- | --- |
-| `page-soak.py` | Acts as the robot: publishes more and more custom pages of live widgets, switches through them, and reads the Board's debug log to find where it degrades. |
+| `page-soak.py` | Acts as the robot: publishes more and more custom pages of live widgets, switches through them, and reads the Board's debug log to find where it degrades. With more than one board connected, `--device <id>` picks whose status is read (soak one board at a time). |
 | `nt4-load-server.py` | An NT4 server that publishes `--pages` custom pages of `--widgets` widgets each, to load the Board. |
 | `drive-bench-publisher.py` | Publishes CTRE-style `/DriveState` pose, speeds and module states at a fixed rate: `HOST RATE_HZ DURATION_S`. |
 | `publish_streams.py` | Announces or removes a camera under `/CameraPublisher`: `<host> <camera> <live\|gone> [hold_s] [url]`. |

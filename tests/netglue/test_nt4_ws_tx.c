@@ -14,7 +14,7 @@
 // session's own rules are tested in test_ws_session.c, these pin the NT4 client's use of them.
 #define SEND_RETRY_MS WS_SESSION_SEND_RETRY_MS
 
-static uint32_t s_dyn[4];  // dynamic publishers a case started; tearDown() stops them
+static uint32_t s_dyn[16];  // dynamic publishers a case started; tearDown() stops them
 static int s_dyn_count;
 static int s_log_lines;
 
@@ -145,6 +145,66 @@ static void test_upgrade_request_hard_error_closes(void) {
   TEST_ASSERT_EQUAL_INT(0, fake_lwip_leaks());
 }
 
+// ---- the other Boards' topic names --------------------------------------------------------------
+
+// Asked for only when a save first needs it (log_store/log_turn.h): names without values, once per
+// session, and again after a reconnect.
+static void test_the_device_topic_names_are_asked_for_once_a_session(void) {
+  TEST_ASSERT_FALSE(nt4_watch_devices());  // not connected
+  (void)open_quiet();
+  settle();
+  TEST_ASSERT_TRUE(nt4_watch_devices());
+  TEST_ASSERT_TRUE(nt4_watch_devices());
+  parse_wire();
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"topicsonly\":true"));
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("[\"/Canary/Devices/\"]"));
+}
+
+// A page may hold a publisher per widget (9), and a save started over it needs two more for its turn
+// signals (log_store/log_turn.h): without one, another Board would not know to wait.
+#define PAGE_WIDGETS 9  // PAGE_MAX_WIDGETS (pages/page.h, C++)
+static void test_a_full_page_of_publishers_still_leaves_room_for_the_save_signals(void) {
+  (void)open_quiet();
+  char name[32];
+  for (int i = 0; i < PAGE_WIDGETS; ++i) {
+    (void)snprintf(name, sizeof name, "/Test/Widget%d", i);
+    (void)start_bool(name);
+  }
+  (void)start_bool("/Test/SaveWaiting");
+  (void)start_bool("/Test/Saving");
+}
+
+// ---- a lone Board's plain topics (nt4/nt4_solo.h) ---------------------------------------------
+
+static void test_a_board_publishes_no_common_topic_until_told_it_is_alone(void) {
+  (void)open_quiet();
+  advance_polling(1000, 10);
+  parse_wire();
+  TEST_ASSERT_EQUAL_INT(0, count_text_frames_with("\"name\":\"/Canary/Status/"));
+  TEST_ASSERT_EQUAL_INT(0, count_text_frames_with("\"name\":\"/Canary/ActivePage\""));
+  // Nor its own ActivePage: that one is the robot program's to write.
+  TEST_ASSERT_EQUAL_INT(0, count_text_frames_with("/ActivePage\",\"pubuid\""));
+}
+
+// BEHAVIOR: NT4-CONN-015
+static void test_told_it_is_alone_it_publishes_the_plain_topics_and_withdraws_them(void) {
+  (void)open_quiet();
+  settle();
+  nt4_set_plain_topics(true);
+  advance_polling(1000, 10);
+  parse_wire();
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"name\":\"/Canary/Status/Info\""));
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"name\":\"/Canary/Status/CurrentPage\""));
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"name\":\"/Canary/Status/PageKeys\""));
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"name\":\"/Canary/Status/Pages\""));
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"name\":\"/Canary/ActivePage\""));
+  wire_reset();
+  nt4_set_plain_topics(false);
+  advance_polling(1000, 10);
+  parse_wire();
+  TEST_ASSERT_TRUE(count_text_frames_with("\"method\":\"unpublish\"") >= 5);
+}
+
 // ---- subscribe --------------------------------------------------------------------------------
 
 static void test_subscribe_err_mem_is_retried_once_after_the_delay(void) {
@@ -232,12 +292,12 @@ static void test_pong_err_mem_is_queued_and_sent_once(void) {
 // ---- publisher declarations (B2) --------------------------------------------------------------
 
 static void assert_each_declared_once(unsigned failed_write) {
-  static const char *const names[] = {"\"" NT4_STATUS_TOPIC_PREFIX "DebugLog\"",
-                                      "\"" NT4_ACTIVE_PAGE_TOPIC "\"",
-                                      "\"" NT4_STATUS_TOPIC_PREFIX "Info\"",
-                                      "\"" NT4_STATUS_TOPIC_PREFIX "CurrentPage\"",
-                                      "\"" NT4_STATUS_TOPIC_PREFIX "PageKeys\"",
-                                      "\"" NT4_STATUS_TOPIC_PREFIX "Pages\"",
+  // The board's own topics, under the device ID an uninitialized identity has.
+  static const char *const names[] = {"\"/Canary/Devices/000000/Status/DebugLog\"",
+                                      "\"/Canary/Devices/000000/Status/Info\"",
+                                      "\"/Canary/Devices/000000/Status/CurrentPage\"",
+                                      "\"/Canary/Devices/000000/Status/PageKeys\"",
+                                      "\"/Canary/Devices/000000/Status/Pages\"",
                                       "\"/Test/Flag\"",
                                       "\"/Test/Gain\""};
   for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
@@ -252,11 +312,11 @@ static void assert_each_declared_once(unsigned failed_write) {
   (void)snprintf(msg, sizeof msg,
                  "after ERR_MEM at write #%u (0: a burst): %d publish frames in all", failed_write,
                  count_text_frames_with("\"method\":\"publish\""));
-  TEST_ASSERT_EQUAL_INT_MESSAGE(8, count_text_frames_with("\"method\":\"publish\""), msg);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7, count_text_frames_with("\"method\":\"publish\""), msg);
 }
 
 // One write of the connect burst fails with ERR_MEM, for each write in turn (the subscribe, the
-// DebugLog, ActivePage and board declarations, a bool and a double publisher, the ping): once the
+// DebugLog and status declarations, a bool and a double publisher, the ping): once the
 // fault is gone every publisher has been declared exactly once, on the one connection.
 // BEHAVIOR: NT4-CONN-013
 static void test_each_publisher_is_declared_once_whichever_write_fails(void) {
@@ -267,7 +327,7 @@ static void test_each_publisher_is_declared_once_whichever_write_fails(void) {
   restart_clean();
   struct tcp_pcb *pcb = open_quiet();
   const unsigned burst = fake_tcp_write_calls(pcb);  // the upgrade request included
-  TEST_ASSERT_EQUAL_UINT(12, burst);  // request, subscribe, unsubscribe, 6 + 2 declarations, ping
+  TEST_ASSERT_EQUAL_UINT(11, burst);  // request, subscribe, unsubscribe, 5 + 2 declarations, ping
 
   for (unsigned k = 2; k <= burst; ++k) {
     restart_clean();
@@ -323,7 +383,7 @@ static void test_unpublish_err_mem_is_retried(void) {
   advance_polling(1000, 10);
   parse_wire();
   TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"method\":\"unpublish\""));
-  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"pubuid\":110"));
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"pubuid\":111"));
   assert_status("Connected");
 }
 
@@ -425,10 +485,33 @@ static void test_value_flood_is_bounded_and_the_latest_value_gets_through(void) 
   TEST_ASSERT_EQUAL_UINT8(0x00, last->payload[last->len - 2]);  // type boolean
 }
 
+// A lone board's swipe is written to the common topic, as a single Canary always has; a board that is
+// not alone writes no request at all.
+// BEHAVIOR: NT4-CONN-005
+static void test_only_a_lone_board_writes_the_common_active_page(void) {
+  open_quiet();
+  advance_polling(1000, 10);
+  nt4_set_active_page("FMS");  // not told it is alone
+  char value[16] = "";
+  TEST_ASSERT_FALSE(nt4_get_string("/Canary/ActivePage", value, sizeof value));
+  nt4_set_plain_topics(true);
+  advance_polling(1000, 10);
+  TEST_ASSERT_TRUE(nt4_get_string("/Canary/ActivePage", value, sizeof value));
+  TEST_ASSERT_EQUAL_STRING("", value);  // initialized, so clients can see and edit it
+  nt4_set_active_page("FMS");
+  TEST_ASSERT_TRUE(nt4_get_string("/Canary/ActivePage", value, sizeof value));
+  TEST_ASSERT_EQUAL_STRING("FMS", value);
+  nt4_set_plain_topics(false);
+}
+
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_upgrade_request_err_mem_is_retried_after_the_delay);
   RUN_TEST(test_upgrade_request_hard_error_closes);
+  RUN_TEST(test_the_device_topic_names_are_asked_for_once_a_session);
+  RUN_TEST(test_a_full_page_of_publishers_still_leaves_room_for_the_save_signals);
+  RUN_TEST(test_a_board_publishes_no_common_topic_until_told_it_is_alone);
+  RUN_TEST(test_told_it_is_alone_it_publishes_the_plain_topics_and_withdraws_them);
   RUN_TEST(test_subscribe_err_mem_is_retried_once_after_the_delay);
   RUN_TEST(test_subscribe_hard_error_closes);
   RUN_TEST(test_subscribe_payload_too_large_is_not_retried_as_err_mem);
@@ -441,5 +524,6 @@ int main(void) {
   RUN_TEST(test_publisher_declarations_with_output_err_mem_go_out_once);
   RUN_TEST(test_output_err_rte_is_not_a_failed_send_either);
   RUN_TEST(test_value_flood_is_bounded_and_the_latest_value_gets_through);
+  RUN_TEST(test_only_a_lone_board_writes_the_common_active_page);
   return UNITY_END();
 }

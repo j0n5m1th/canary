@@ -7,7 +7,7 @@
 
 inline constexpr BoardInfo kBoardInfo = {
     // id: the directory name; lowercase letters and digits. It is the release board_target and
-    // what /Canary/Status reports.
+    // what the board's Status/Info topic reports.
     "TODO",
     // display_name: for people, e.g. the vendor's product name.
     "TODO vendor and product",

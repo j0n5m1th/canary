@@ -17,8 +17,9 @@
 // Flash-resident glue (not in ld/default_text_excludes.incl): it reads only
 // when the value changes.
 
-// Takes a reference on the shared /Canary/ prefix subscription (no slot of
-// its own). Call once at boot, after NT4 is initialized.
+// Subscribes to the common topic and takes a reference on this board's own prefix, whose
+// RenderOrientation overrides it (nt4/device_setting.h). Call once at boot, after NT4 is
+// initialized.
 void render_orientation_feed_init();
 
 // Call every main-loop iteration; it reads only when a value changes (using

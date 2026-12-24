@@ -4,6 +4,7 @@
 #include "lvgl.h"
 
 #include "bsp/board_api.h"
+#include "pico/unique_id.h"
 #include "tusb.h"
 
 #include "dhserver.h"
@@ -26,6 +27,7 @@
 #include "orientation/render_orientation_feed.h"
 #include "debug_log.h"
 #include "debug_log_udp.h"
+#include "identity/device_identity.h"
 #include "network/network_candidates.h"
 #include "network/usb_netif.h"
 #include "camera/camera_pages.h"
@@ -35,18 +37,40 @@
 #include "systemcore_clients/systemcore_clients.h"
 #include "widgets/lv_theme_canary.h"
 
+// The DHCP server's leases and settings; set_up_identity() fills in the addresses, which are this
+// Board's own.
 static dhcp_entry_t entries[] = {
-    {{0}, INIT_IP4(192, 168, 7, 2), 24 * 60 * 60},
-    {{0}, INIT_IP4(192, 168, 7, 3), 24 * 60 * 60},
-    {{0}, INIT_IP4(192, 168, 7, 4), 24 * 60 * 60},
+    {{0}, {0}, 24 * 60 * 60},
+    {{0}, {0}, 24 * 60 * 60},
+    {{0}, {0}, 24 * 60 * 60},
 };
 
-static const dhcp_config_t dhcp_config = {.router = INIT_IP4(0, 0, 0, 0),
-                                          .port = 67,
-                                          .dns = INIT_IP4(192, 168, 7, 1),
-                                          "canary",
-                                          TU_ARRAY_SIZE(entries),
-                                          entries};
+static dhcp_config_t dhcp_config = {.router = INIT_IP4(0, 0, 0, 0),
+                                    .port = 67,
+                                    .dns = INIT_IP4(0, 0, 0, 0),
+                                    "canary",
+                                    TU_ARRAY_SIZE(entries),
+                                    entries};
+
+extern uint8_t tud_network_mac_address[6];
+
+// Which Board this is (identity/device_identity.h), from the RP2350's unique id: the topics it
+// answers to, its MAC and its subnet. Before USB starts, which hands the host the MAC.
+static void set_up_identity() {
+  pico_unique_board_id_t raw;
+  pico_get_unique_board_id(&raw);
+  static_assert(sizeof(raw.id) == DEVICE_RAW_ID_BYTES, "the unique id is 8 bytes");
+  device_identity_init(raw.id);
+  device_mac(tud_network_mac_address);
+
+  uint8_t subnet[4];
+  device_link_subnet(subnet);
+  network_candidates_set_link_subnet(subnet);
+  IP4_ADDR(&dhcp_config.dns, subnet[0], subnet[1], subnet[2], subnet[3] + 1);
+  for (size_t i = 0; i < TU_ARRAY_SIZE(entries); ++i) {
+    IP4_ADDR(&entries[i].addr, subnet[0], subnet[1], subnet[2], subnet[3] + 2 + i);
+  }
+}
 
 // Clocks, boot trace, the saved-logs store, USB, lwIP, the DHCP and DNS servers and the NT4
 // client's first server address: everything up to the board and the display.
@@ -62,6 +86,7 @@ void boot_network(uint32_t (*debug_log_clock)(), uint32_t (*lvgl_tick)()) {
   // starts logging above this point is visibly one in a capture.
   debug_log_set_clock(debug_log_clock);
   nt4_topics_set_clock(debug_log_clock);
+  set_up_identity();
 
   // The saved-logs store is scanned before USB starts, so a board told to export (the System
   // menu's Export logs row sets a one-shot marker) comes up as a drive, not a network adapter.
@@ -81,7 +106,7 @@ void boot_network(uint32_t (*debug_log_clock)(), uint32_t (*lvgl_tick)()) {
     board_init_after_tusb();
   }
 
-  debug_log_uart_printf("[main] starting canary\n");
+  debug_log_uart_printf("[main] starting canary %s\n", device_id());
   init_lwip();
   debug_log_uart_printf("[main] lwIP initialized\n");
   while (!netif_is_up(canary_usb_netif())) {

@@ -3,6 +3,7 @@
 // test_render_orientation; this checks the plumbing around it, against the NT4 fake.
 // BEHAVIOR: DISP-018 (see docs/internals/behavior.md; audited by scripts/check-behavior-links.py)
 
+#include "identity/device_identity.h"
 #include "orientation/render_orientation_feed.h"
 
 #include "board/board.h"
@@ -32,6 +33,7 @@ static void set_value(const char *text) {
 }
 
 void setUp() {
+  fake_nt4_clear_string(device_topic(DEVICE_TOPIC_RENDER_ORIENTATION));
   fake_nt4_set_status("Connected");
   fake_nt4_clear_string(NT4_RENDER_ORIENTATION_TOPIC);
   g_apply_count = 0;
@@ -115,15 +117,33 @@ static void test_a_value_already_present_at_boot_is_applied_on_the_first_poll(vo
   TEST_ASSERT_EQUAL_INT(as_int(RenderOrientation::kLandscapeFlipped), as_int(g_last));
 }
 
-static void test_init_shares_the_canary_prefix_slot_and_takes_none_of_its_own(void) {
+static void test_init_takes_the_common_topic_and_this_boards_prefix_once_each(void) {
   const size_t before = fake_nt4_subscription_count();
   render_orientation_feed_init();
-  // The shared /Canary/ prefix is the only subscription it needs...
-  TEST_ASSERT_TRUE(fake_nt4_subscription_count() <= before + 1);
+  // The common topic and the board's own prefix (which it shares with the other consumers)...
+  TEST_ASSERT_TRUE(fake_nt4_subscription_count() <= before + 2);
   // ...and it is refcounted by name, so a second holder adds no slot.
   const size_t after_first = fake_nt4_subscription_count();
   render_orientation_feed_init();
   TEST_ASSERT_EQUAL_UINT(after_first, fake_nt4_subscription_count());
+}
+
+// Several boards: this one's own orientation beats the common one, until it is cleared.
+// BEHAVIOR: MULTI-003
+static void test_this_boards_own_orientation_beats_the_common_one_until_cleared(void) {
+  const char *own = device_topic(DEVICE_TOPIC_RENDER_ORIENTATION);
+  set_value("portrait");
+  render_orientation_feed_poll();
+  fake_nt4_set_string(own, "landscape-flipped");
+  render_orientation_feed_poll();
+  TEST_ASSERT_EQUAL_INT(as_int(RenderOrientation::kLandscapeFlipped), as_int(g_last));
+  const int applied = g_apply_count;
+  set_value("landscape");  // a later common write changes nothing
+  render_orientation_feed_poll();
+  TEST_ASSERT_EQUAL_INT(applied, g_apply_count);
+  fake_nt4_set_string(own, "");
+  render_orientation_feed_poll();
+  TEST_ASSERT_EQUAL_INT(as_int(RenderOrientation::kLandscape), as_int(g_last));
 }
 
 int main(void) {
@@ -138,6 +158,7 @@ int main(void) {
   RUN_TEST(test_clearing_the_topic_reverts_to_dynamic);
   RUN_TEST(test_the_override_survives_a_disconnect);
   RUN_TEST(test_a_value_already_present_at_boot_is_applied_on_the_first_poll);
-  RUN_TEST(test_init_shares_the_canary_prefix_slot_and_takes_none_of_its_own);
+  RUN_TEST(test_init_takes_the_common_topic_and_this_boards_prefix_once_each);
+  RUN_TEST(test_this_boards_own_orientation_beats_the_common_one_until_cleared);
   return UNITY_END();
 }

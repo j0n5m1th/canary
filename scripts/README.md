@@ -36,6 +36,7 @@ usage and notes:
 | `nt4-client.py` | A second NT4 client: `list`, `get`, `set`, `watch`. |
 | `nt4-handshake-check.py` | Debug an NT4 WebSocket handshake. |
 | `publish-page.py` | Validate (`--check`) and publish a custom page over NT4. |
+| `canary_devices.py` | Shared by `publish-page.py`, `trigger-bootsel.py` and `dev/page-soak.py`: which boards are on a server. |
 | `gen-builtin-pages.py` | Regenerate `page_registry.cpp` from `src/pages/builtin/*.json`. |
 | `gen-api-docs.py` | Regenerate the tables in `docs/nt4-api.md` from the page schema. |
 | `check-docs.py` | Run just the documentation checks (glossary words, ADR index, dated prose, links) in seconds. |

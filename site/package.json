@@ -17,6 +17,7 @@
     "verify-release": "node tools/verify-release.ts",
     "stage-site": "node tools/stage-site.ts",
     "deploy": "node tools/deploy.ts",
+    "telemetry": "node tools/telemetry.ts",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

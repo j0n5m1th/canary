@@ -10,12 +10,12 @@
 #include <cstring>
 
 #include "pico/stdlib.h"
-#include "pico/unique_id.h"
 #include "uptime_ms.h"
 
 #include "alerts/alerts_hub.h"
 #include "alerts/alerts_table.h"
 #include "debug_log.h"
+#include "identity/device_identity.h"
 #include "robot_contact/robot_contact.h"
 #include "pkg_version/pkg_version.h"
 #include "systemcore_diag_client.h"
@@ -60,7 +60,6 @@ pkg_alert_t s_pkg_want;
 uint64_t s_pkg_active_since;
 int s_pkg_local_slot = -1;  // the alerts-table slot of this board's entry, -1 when there is none
 int s_pkg_local_level = -1;
-char s_board_id[9];  // the last 8 hex digits of the RP2350's unique id
 
 constexpr uint32_t kPkgPubuidBase = 2000;  // + 2 * level + leaf: clear of every subscription uid
 constexpr uint32_t kHubClockWaitMs =
@@ -73,20 +72,10 @@ uint32_t pkg_pubuid(int level, pkg_leaf_t leaf) {
   return kPkgPubuidBase + 2u * static_cast<uint32_t>(level) + static_cast<uint32_t>(leaf);
 }
 
-const char *board_id() {
-  if (s_board_id[0] == '\0') {
-    char full[2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1];
-    pico_get_unique_board_id_string(full, sizeof(full));
-    const size_t len = strlen(full);
-    snprintf(s_board_id, sizeof(s_board_id), "%s", full + (len > 8 ? len - 8 : 0));
-  }
-  return s_board_id;
-}
-
 bool pkg_local_slot_is_ours(int slot, int level) {
   alerts_entry_t entry;
   char id[PKG_ALERT_ID_MAX];
-  return slot >= 0 && pkg_alert_id(id, sizeof(id), board_id()) != 0 &&
+  return slot >= 0 && pkg_alert_id(id, sizeof(id), device_id()) != 0 &&
          alerts_table_get_at(static_cast<size_t>(slot), &entry) && entry.level == level &&
          strcmp(entry.group, PKG_ALERT_GROUP) == 0 && strcmp(entry.id, id) == 0;
 }
@@ -94,7 +83,7 @@ bool pkg_local_slot_is_ours(int slot, int level) {
 err_t pkg_send_publish(int level, pkg_leaf_t leaf) {
   char topic[96];
   char payload[hub_link::kTxBuf];
-  if (pkg_alert_topic(topic, sizeof(topic), level, board_id(), leaf) == 0) {
+  if (pkg_alert_topic(topic, sizeof(topic), level, device_id(), leaf) == 0) {
     return ERR_VAL;
   }
   const size_t n =
@@ -140,7 +129,7 @@ void systemcore_diag_pkg_alert_apply_local() {
     return;
   }
   char id[PKG_ALERT_ID_MAX];
-  if (pkg_alert_id(id, sizeof(id), board_id()) == 0) {
+  if (pkg_alert_id(id, sizeof(id), device_id()) == 0) {
     return;
   }
   const int slot = alerts_table_upsert(PKG_ALERT_GROUP, s_pkg_want.level, id);

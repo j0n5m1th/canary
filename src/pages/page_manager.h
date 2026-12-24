@@ -20,11 +20,11 @@
 // a user can describe far more topics across all pages than fit in one
 // subscription set or on one screen.
 
-// The NT4 topic a controlling app writes to switch pages: its string
-// value is matched against PageDescriptor::key. Only consulted while
-// actually connected -- see page_manager_poll(). The topic name itself
-// is defined in networktables_ws.h, which also publishes it -- see
-// NT4_ACTIVE_PAGE_TOPIC's own comment for why.
+// The common NT4 topic a controlling app writes to switch pages: its
+// string value is matched against PageDescriptor::key. Only consulted
+// while actually connected -- see page_manager_poll(). This board's own
+// /Canary/Devices/<id>/ActivePage, when not empty, overrides it, and a swipe holds until what they
+// ask for changes (pages/page_request.h, which "the ActivePage request" below means).
 #define PAGE_MANAGER_ACTIVE_PAGE_TOPIC NT4_ACTIVE_PAGE_TOPIC
 
 // Shown at boot and any time the NT4 connection isn't up, including
@@ -48,7 +48,8 @@
 #define PAGE_MANAGER_DIAGNOSTICS_PAGE_KEY PAGE_KEY_DIAGNOSTICS
 
 // Shown right after the NT4 connection comes up, if
-// PAGE_MANAGER_ACTIVE_PAGE_TOPIC doesn't yet name a known page.
+// PAGE_MANAGER_ACTIVE_PAGE_TOPIC doesn't yet name a known page (unless it is excluded: see
+// swipe_tiers_default_key()).
 #define PAGE_MANAGER_DEFAULT_PAGE_KEY PAGE_KEY_DEFAULT
 
 // Widest grid this manager will build a page onto. A PageDescriptor
@@ -100,6 +101,12 @@ void page_manager_register_custom_pages(const PageDescriptor *pages, size_t page
 // exactly the same way. Same lifetime contract as
 // page_manager_register_custom_pages() above.
 void page_manager_register_camera_pages(const PageDescriptor *pages, size_t page_count);
+
+// Sets which built-in pages are excluded (a swipe_tiers_set_excluded() mask) -- called by
+// pages/excluded_pages_feed.cpp when /Canary/ExcludedPages changes. An excluded page leaves the
+// swipe order and Status/PageKeys, and a request for it is like one for an unknown key; if
+// it is on screen, the first built-in page still allowed replaces it at once.
+void page_manager_set_excluded_pages(uint32_t mask);
 
 // Replaces a page's definition in place: `apply()` rewrites what the page's
 // descriptor points at (and re-registers its collection). If `key` is the page
@@ -172,8 +179,8 @@ uint32_t page_manager_page_change_count();
 // swipe_navigation.cpp.
 const char *page_manager_navigation_key();
 
-// A swipe's page request: publishes `key` to PAGE_MANAGER_ACTIVE_PAGE_TOPIC (the poll switches to
-// it), makes it the navigation key until the next page change, and remembers it as the page last
+// A swipe's page request: asks for `key` through page_request_swipe() (the poll switches to it),
+// makes it the navigation key until the next page change, and remembers it as the page last
 // shown in its Swipe tier. `direction` is the side the new page slides in from (see
 // pages/page_transition.h): used by the next page change if it lands within
 // page_transition::kHintValidMs, and then spent; a page change from robot code, a reconnect or a

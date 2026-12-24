@@ -1,4 +1,5 @@
 // BEHAVIOR: FLOW-001, FLOW-002, FLOW-003, FLOW-004, FLOW-005, FLOW-006, FLOW-007, FLOW-008, FLOW-009
+// BEHAVIOR: FLOW-010
 //
 // Behavioral tests: whole user workflows on the simulated board (tests/behavior/sim_board.h). Each
 // case does what a person at the drive station does -- puts a finger on the glass, drags it, holds it
@@ -744,4 +745,26 @@ int main(int argc, char **argv) {
   }
   std::fprintf(stderr, "no such case: %s\n", argv[1]);
   return 2;
+}
+
+// =================================================================================================
+// FLOW-010: the robot excludes built-in pages
+// =================================================================================================
+
+FLOW_CASE(flow_swipes_skip_excluded_pages) {
+  boot_and_connect();
+  sim::robot_excludes_pages({"FMS", "Swerve", "Field", "Alerts", "Radio", "Overview"});
+  sim::run_ms(100);
+  TEST_ASSERT_EQUAL_STRING("Pre-Match", sim::active_page());
+
+  // Left from Pre-Match lands on the next page still allowed, and the ends wrap over the gap.
+  swipe_to(Swipe::kLeft, "System");
+  swipe_to(Swipe::kLeft, "Factory");
+  swipe_to(Swipe::kLeft, "Pre-Match");
+  swipe_to(Swipe::kRight, "Factory");
+
+  // Excluding the page being looked at moves off it without a touch.
+  sim::robot_excludes_pages({"Factory"});
+  TEST_ASSERT_TRUE(
+      sim::run_until([] { return strcmp(sim::active_page(), "Pre-Match") == 0; }, 500));
 }

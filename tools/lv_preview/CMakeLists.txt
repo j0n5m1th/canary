@@ -128,6 +128,7 @@ add_library(promo_nt4_core STATIC
   ${NT4_SRC_DIR}/nt4_binary_frame.c
   ${NT4_SRC_DIR}/nt4_router.c
   ${NT4_SRC_DIR}/nt4_clock_sync.c
+  ${SRC_DIR}/identity/device_identity.c
   ${SRC_DIR}/debug_log.c
 )
 target_include_directories(promo_nt4_core PUBLIC ${NT4_SRC_DIR} ${SRC_DIR})
@@ -141,6 +142,7 @@ add_executable(promo_render
   ${PROMO_DIR}/promo_nt4_table.cpp
   ${PROMO_DIR}/promo_providers.cpp
   ${SRC_DIR}/pages/page_manager.cpp
+  ${SRC_DIR}/pages/page_request.cpp
   ${SRC_DIR}/pages/widget_factory.cpp
   ${SRC_DIR}/pages/mounted_page.cpp
   ${SRC_DIR}/pages/page_presentation.cpp

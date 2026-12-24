@@ -12,7 +12,8 @@ which the vendor's own reference demo never exercises either.
 
 The board layer only reports gestures. `handle_swipe_navigation()` in
 `src/input/gesture_router.cpp` turns them into page changes by asking the page manager to request a
-page (`page_manager_request_page()`, which writes `/Canary/ActivePage`; see
+page (`page_manager_request_page()`, held on the board until what is asked of it changes, and written
+to `/Canary/ActivePage` by a lone board; see
 [docs/nt4-api.md](../nt4-api.md#setting-the-active-page)). It uses `src/pages/swipe_tiers.{h,cpp}`
 (pure, host-tested: the tier table and the page-cycling logic), so it reuses `page_manager`'s
 existing NT4-driven page-switching path rather than adding a second, competing one.
@@ -32,7 +33,7 @@ A swipe is a drag of at least 80 px (about 6 mm) or a fast flick (at least 40 px
 300 px/s or more). A short, slow drag is ignored rather than guessed at, so brushing the screen
 doesn't change page. Under 24 px of movement is a tap. `TouchGestureTracker` in `touch_gesture.h`
 owns the whole press/move/release sequence, including its timing, and is host-tested end to end.
-`SafeAreaCalib` is never a swipe target (select it by writing its key to `/Canary/ActivePage`), the
+`SafeAreaCalib` is never a swipe target (select it by writing its key to an `ActivePage` topic), the
 same as `diagnostics`.
 
 **The gesture vocabulary: swipes navigate, a long press opens the System menu, and each action in it is confirmed by holding its row.** There is no double tap and no 5 s hold: every tap is reported at once as a plain tap.

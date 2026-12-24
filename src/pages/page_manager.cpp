@@ -10,6 +10,7 @@
 #include "debug_log.h"
 #include "drivers/common/display_pixel_shift.h"
 #include "pages/active_page_decision.h"
+#include "pages/page_request.h"
 #include "pages/page_presentation.h"
 #include "pages/swipe_navigation.h"
 #include "pages/swipe_tiers.h"
@@ -34,9 +35,9 @@ ActivePageMemory s_decision_memory = {};
 // Set by a tier's owner replacing its pages: a request that named no page a moment ago might name
 // one now, so the next ask is told (ActivePageInputs::page_set_changed).
 bool s_page_set_changed = false;
-// The ActivePage topic, read through a cached reference, and the value
+// The two ActivePage topics (pages/page_request.h), read through cached references, and the value
 // generation last acted on (see page_manager_poll()).
-nt4_topic_ref_t s_active_page_ref;
+PageRequestRefs s_request_refs;
 uint32_t s_active_page_generation = 0;
 bool s_was_connected = false;
 // Whether the page on screen is one the user opened on purpose (diagnostics, from the System menu),
@@ -143,11 +144,16 @@ PAGE_MANAGER_NOINLINE void resync_active_page(size_t changed_tier) {
 
 void page_manager_init(lv_obj_t *parent, const PageDescriptor *pages, size_t page_count) {
   s_parent = parent;
+  swipe_tiers_set_excluded(0);
+  page_request_reset();
   swipe_tiers_set(kSwipeTierBuiltin, pages, page_count);
   s_was_connected = false;
 
-  // ActivePage arrives through the shared /Canary/ prefix subscription
-  nt4_subscribe_permanent(NT4_CANARY_PREFIX_TOPIC);
+  // The common ActivePage and ExcludedPages (excluded_pages_feed.h), and everything addressed to
+  // this board (its own ActivePage among it)
+  nt4_subscribe_permanent(NT4_ACTIVE_PAGE_TOPIC);
+  nt4_subscribe_permanent(NT4_EXCLUDED_PAGES_TOPIC);
+  nt4_subscribe_permanent(device_topic(DEVICE_TOPIC_PREFIX));
 
   // Likewise every object between the pages and the screen (the screen included),
   // since the container's overflow lands on its parent.
@@ -187,7 +193,7 @@ void page_manager_replace_page(const char *key, void (*apply)()) {
       &replacement);
   if (mounted_page::g_page.descriptor == nullptr) {
     // Validated before it got here, so this should not happen; never leave the screen empty.
-    switch_to(swipe_tiers_find(PAGE_MANAGER_DEFAULT_PAGE_KEY));
+    switch_to(swipe_tiers_find(swipe_tiers_default_key()));
   }
 }
 
@@ -212,6 +218,13 @@ void page_manager_register_camera_pages(const PageDescriptor *pages, size_t page
   register_tier(kSwipeTierCameras, pages, page_count);
 }
 
+void page_manager_set_excluded_pages(uint32_t mask) {
+  swipe_tiers_set_excluded(mask);
+  size_t count = 0;
+  const PageDescriptor *pages = swipe_tiers_pages(kSwipeTierBuiltin, &count);
+  register_tier(kSwipeTierBuiltin, pages, count);  // the same pages, a different set of targets
+}
+
 namespace {
 
 // Something that can move the page has changed (a connection edge, a request, a new page set): ask
@@ -229,8 +242,7 @@ PAGE_MANAGER_NOINLINE void act_on_page_inputs(bool just_connected, bool just_dis
     s_active_page_generation = request_generation;
     inputs.page_set_changed = s_page_set_changed;
     s_page_set_changed = false;
-    if (nt4_get_string_ref(&s_active_page_ref, PAGE_MANAGER_ACTIVE_PAGE_TOPIC, requested_key,
-                           sizeof(requested_key))) {
+    if (page_request_get(s_request_refs, requested_key, sizeof(requested_key))) {
       inputs.requested = requested_key;
     }
   }
@@ -253,8 +265,7 @@ void page_manager_poll() {
   // page (diagnostics, opened on purpose) is not moved by any of them: it is left alone here, and
   // where to go is decided once the user leaves it (page_manager_leave_diagnostics()).
   const uint32_t request_generation =
-      is_connected ? nt4_value_generation_ref(&s_active_page_ref, PAGE_MANAGER_ACTIVE_PAGE_TOPIC)
-                   : s_active_page_generation;
+      is_connected ? page_request_generation(s_request_refs) : s_active_page_generation;
   if (!s_holds_page &&
       (just_disconnected || (is_connected && (just_connected || s_page_set_changed ||
                                               request_generation != s_active_page_generation)))) {
@@ -339,8 +350,7 @@ const char *page_manager_active_page_key() {
 
 void page_manager_discard_pending_page_inputs() {
   if (nt4_is_connected()) {
-    s_active_page_generation =
-        nt4_value_generation_ref(&s_active_page_ref, PAGE_MANAGER_ACTIVE_PAGE_TOPIC);
+    s_active_page_generation = page_request_generation(s_request_refs);
   }
   s_page_set_changed = false;
 }

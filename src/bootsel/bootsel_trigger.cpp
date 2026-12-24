@@ -2,20 +2,22 @@
 #include "bootsel_trigger.h"
 
 #include "bootsel_trigger_policy.h"
+#include "identity/device_identity.h"
 #include "robot_contact/robot_contact.h"
 #include "release_build.h"
 #include "hardware/watchdog.h"
 #include "pico/bootrom.h"
 #include "pico/time.h"
 
-// The network trigger (/Canary/BootselMode) is a developer feature and has no
-// authentication, so any NT4 client could otherwise take a deployed board dark. A
-// release build (CANARY_RELEASE) does not read the topic at all; the on-screen
+// The network trigger (/Canary/BootselMode, or /Canary/Devices/<id>/BootselMode for one board) is a
+// developer feature and has no authentication, so any NT4 client could otherwise take a deployed
+// board dark. A release build (CANARY_RELEASE) does not read the topic at all; the on-screen
 // long-press confirmation (bootsel_trigger_enter) is unaffected.
 void bootsel_trigger_init() {
 #if !CANARY_RELEASE
-  // BootselMode arrives through the shared /Canary/ prefix subscription
-  nt4_subscribe_permanent(NT4_CANARY_PREFIX_TOPIC);
+  // The common topic reboots every board; this board's own, only it
+  nt4_subscribe_permanent(NT4_BOOTSEL_MODE_TOPIC);
+  nt4_subscribe_permanent(device_topic(DEVICE_TOPIC_PREFIX));
 #endif
 }
 
@@ -43,17 +45,24 @@ bool bootsel_trigger_enter() {
 
 void bootsel_trigger_poll() {
 #if !CANARY_RELEASE
-  // Read every main-loop iteration, so through a cached topic reference
+  // Read every main-loop iteration, so through cached topic references
   // rather than a by-name lookup each time (see nt4_topic_ref_t).
-  static nt4_topic_ref_t s_ref;
-  static bootsel_trigger::Policy s_policy;
-  bool value = false;
-  const bool have_value = nt4_get_bool_ref(&s_ref, NT4_BOOTSEL_MODE_TOPIC, &value);
-  // The policy always sees the value (its stale-true guard must follow the connection), but the
+  static nt4_topic_ref_t s_common_ref;
+  static nt4_topic_ref_t s_device_ref;
+  static bootsel_trigger::Policy s_common_policy;
+  static bootsel_trigger::Policy s_device_policy;
+  // Each policy always sees its value (its stale-true guard must follow the connection), but the
   // board dropping off the USB bus under an enabled robot is what the Robot-contact lock is there to
   // prevent: the reboot waits for the lock to lift (a request still standing then is honored).
-  if (!s_policy.update(nt4_is_connected(), have_value, value, uptime_ms()) ||
-      !robot_contact::may_contact_robot()) {
+  const uint32_t now = uptime_ms();
+  bool common = false;
+  bool device = false;
+  const bool have_common = nt4_get_bool_ref(&s_common_ref, NT4_BOOTSEL_MODE_TOPIC, &common);
+  const bool have_device =
+      nt4_get_bool_ref(&s_device_ref, device_topic(DEVICE_TOPIC_BOOTSEL_MODE), &device);
+  const bool ask_common = s_common_policy.update(nt4_is_connected(), have_common, common, now);
+  const bool ask_device = s_device_policy.update(nt4_is_connected(), have_device, device, now);
+  if (!(ask_common || ask_device) || !robot_contact::may_contact_robot()) {
     return;
   }
   bootsel_trigger_enter();

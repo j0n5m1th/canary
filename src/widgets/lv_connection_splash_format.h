@@ -32,8 +32,8 @@ enum class LVConnectionSplashState : uint8_t {
 struct LVConnectionSplashModel {
   static constexpr size_t kMaxServers = 4;
 
-  bool reconnecting = false;    // a connection was up earlier in this power cycle (the
-                                // candidate is locked), so this is a re-connect, not a first one
+  bool reconnecting = false;    // a connection was up earlier in this power cycle, so this is a
+                                // re-connect, not a first one
   bool usb_ready = false;       // the USB host has configured the link (nothing can connect before)
   uint8_t candidate_count = 0;  // entries used in candidates[]
   uint8_t current = 0;          // index of the server being tried (or the locked one)
@@ -42,6 +42,7 @@ struct LVConnectionSplashModel {
   LVConnectionSplashState state =
       LVConnectionSplashState::kIdle;  // what the client is doing right now
   LVConnectionSplashServer candidates[kMaxServers];
+  char device_id[8] = {};  // which board this is (identity/device_identity.h), "" if unknown
 };
 
 // What the "Connecting" page says, as pure functions of that model: no LVGL,
@@ -51,14 +52,16 @@ struct LVConnectionSplashModel {
 //
 // A first connection says "Connecting"; once a connection has been up and then
 // dropped it says "Reconnecting". Either way one server is shown: the one being
-// tried (before the first connection the countdown says when the next one is), or
-// the one the dropped connection used (the candidate is locked in).
+// tried (before the first connection the countdown says when the next one is), or,
+// just after a drop, the one that connection used (locked until the rotation
+// resumes, network_rotation.h).
 namespace lv_connection_splash {
 
 constexpr size_t kTitleMax = 16;
 constexpr size_t kDetailMax = 40;
 constexpr size_t kAttemptMax = 56;
 constexpr size_t kRowTextMax = 24;
+constexpr size_t kHintMax = 48;
 
 inline const char *title(const LVConnectionSplashModel &s) {
   return s.reconnecting ? "Reconnecting" : "Connecting";
@@ -96,7 +99,18 @@ inline void attempt_line(const LVConnectionSplashModel &s, char *out, size_t out
   std::snprintf(out, out_size, "Attempt %lu", static_cast<unsigned long>(s.attempt));
 }
 
-// Only the server being tried is shown (or, while reconnecting, the one that connection used):
+// The last line: how to reach the System menu, and which board this is (what the robot program
+// addresses it by). Two lines on a narrow page, one on a wide one.
+inline void hint(const LVConnectionSplashModel &s, bool stacked, char *out, size_t out_size) {
+  if (s.device_id[0] == '\0') {
+    std::snprintf(out, out_size, "Long-press for System menu");
+    return;
+  }
+  std::snprintf(out, out_size, "ID %s%sLong-press for System menu", s.device_id,
+                stacked ? "\n" : "  -  ");
+}
+
+// Only the server being tried is shown (just after a drop, the one that connection used):
 // the user cares where the board is looking now, not about the list it will rotate through.
 inline size_t row_count(const LVConnectionSplashModel &s) {
   return s.candidate_count == 0 ? 0 : 1;

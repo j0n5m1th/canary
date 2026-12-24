@@ -60,7 +60,8 @@ The reasons behind these rules are recorded as decisions in [docs/adr/](adr/). T
 [0009](adr/0009-the-src-root-is-a-shared-kernel.md) the shared kernel.
 
 - **The Board is stateless.** It stores no settings. Everything it shows or does comes from the
-  robot program over NT4 (the active page, custom pages, the accent color, the render orientation)
+  robot program over NT4 (the active page, custom pages, excluded built-in pages, the accent color,
+  the render orientation)
   and is gone when the board reboots or the connection drops. A new setting is a new NT4 topic,
   never a stored value. The one exception is the Log store (see [Saved logs](#saved-logs)).
 - **Portable logic is separate from hardware glue.** Parsing, scheduling, layout and policy are
@@ -98,10 +99,10 @@ then runs one loop. Each pass does these steps in order:
    package version).
 4. `app_loop_ui_step()` (`src/app_loop_ui.cpp`, the order-critical slice shared with the
    behavior sim): poll the custom-page loader, camera discovery, remote BOOTSEL, the accent
-   color and the render orientation; poll the board for a touch gesture and route it
-   ([Input](#touch-gestures-rotation-and-display-power)); poll the saved-logs fetch, the System
-   menu and the network-candidate rotation; `page_manager_poll()`: switch pages if needed, then
-   poll the active page's widgets; update display power; and call `lv_timer_handler()` to draw.
+   color, the render orientation and the excluded pages; poll the board for a touch gesture and
+   route it ([Input](#touch-gestures-rotation-and-display-power)); poll the saved-logs fetch, the
+   System menu and the network-candidate rotation; `page_manager_poll()`: switch pages if needed,
+   then poll the active page's widgets; update display power; and call `lv_timer_handler()` to draw.
 
 The loop also prints a once-per-second status line and flags any pass that takes 50 ms or more (see
 [internals/debug-log.md](internals/debug-log.md)).
@@ -158,14 +159,21 @@ Different hosts need different addresses, so at boot the firmware tries these ca
 | --- | --- | --- | --- |
 | `systemcore-usb0` | 172.27.0.2 | 172.27.0.1 | Systemcore's first USB slot |
 | `systemcore-usb1` | 172.26.0.2 | 172.26.0.1 | Systemcore's second USB slot |
-| `dev-host-dhcp` | 192.168.7.1 | 192.168.7.2 | A PC: the board runs a DHCP server |
+| `dev-host-dhcp` | `.1` of the board's subnet | `.2` of it | A PC or a current Systemcore: the board runs a DHCP server |
+
+So that several boards can be on one host ([ADR 0020](adr/0020-several-boards-on-one-robot.md)),
+`src/identity/device_identity.c` derives from the chip's unique id a Device ID, a MAC address and a
+`/29` subnet in 172.28.0.0/15, the board's own. Every candidate uses a `/29` netmask, so the mask the
+DHCP server hands out does not depend on which candidate is up.
 
 Each candidate gets 8 seconds to reach an open NT4 session before the rotation
 (`src/network/network_rotation.h`) moves to the next. The first one that connects is locked in, and
-the NT4 client keeps retrying that same server if the link later drops. On a current Systemcore
-image the board normally ends up on the third candidate: the Systemcore's own USB gadget interfaces
-take the `usb0` and `usb1` names, so the board appears as `usb2`, where the Systemcore takes its
-address from the board's DHCP server.
+the NT4 client keeps retrying that same server if the link drops. After 30 seconds without it the
+rotation resumes, because a host can give the Board's adapter another name, and so another address,
+while the Board stays powered ([ADR 0020](adr/0020-several-boards-on-one-robot.md)). On a Systemcore the adapter is
+normally renamed `ethadaptN`, takes its address from the board's DHCP server, and so uses the third
+candidate. When two boards enumerate at once the image can fail to rename one, which keeps `usb0` or
+`usb1`, gets the Systemcore's static address there, and uses the matching candidate.
 
 Plugging the board in before or after the Systemcore powers on both work.
 
@@ -177,7 +185,7 @@ host-tested, and the socket layer runs against a fake lwIP in `tests/netglue/`.
 
 - `networktables_ws.{h,c}`: the lwIP transport and connect/retry state machine, SRAM-resident.
 - `nt4_publishers.{h,c}`: the publishing half, in flash: the board's own publishers (debug log,
-  active page, `/Canary/Status/*`), the pool behind `nt4_publish_*_start()`, and when a declaration
+  its `Status/*` topics, a lone board's plain topics), the pool behind `nt4_publish_*_start()`, and when a declaration
   or value may go out (connection open, clock synced). It reaches the transport only through the few
   `nt4_transport_*()` functions in its header.
 - `nt4_msgpack`, `nt4_handshake`: MessagePack and the NT4 side of the HTTP upgrade (the request and
@@ -196,19 +204,25 @@ host-tested, and the socket layer runs against a fake lwIP in `tests/netglue/`.
 - `nt4_announce` and `nt4_binary_frame`: the JSON topic announcements and the value frames.
 - `nt4_topics`: the topic table (known topics and latest values, hash lookup, `nt4_topic_ref_t`).
 - `nt4_subscriptions`: the refcounted set of topic names. `nt4_clock_sync`: the clock offset.
-- `nt4_router`: lets the page loader claim `/Canary/Pages/...`. `nt4_status_topics.h`: the board's own
-  `/Canary/Status/{Info,CurrentPage,PageKeys,Pages}` topics and the two hooks its transport
+- `nt4_solo`: whether this is the only board on the server, which decides whether the plain
+  `/Canary/Status/*` topics and `/Canary/ActivePage` are served too.
+- `nt4_peers`: whether another board's topic is announced (by name only, from
+  `nt4_watch_devices()`), shared by `nt4_solo` and `log_store/log_turn`. `device_setting.h` is the
+  override rule: a board's own non-empty value beats the common one.
+- `nt4_router`: lets the page loader claim the page definition topics. `nt4_status_topics.h`: the
+  board's own `Status/{Info,CurrentPage,PageKeys,Pages}` topics and the two hooks its transport
   uses; the values are produced by `src/pages/nt4_status_topics.cpp`, which lives with the pages
   because it reads their state.
 
 Rules that shape the code:
 
-- **Subscriptions are refcounted** and capped at `NT4_MAX_SUBSCRIPTIONS` (14 distinct names). Every
+- **Subscriptions are refcounted** and capped at `NT4_MAX_SUBSCRIPTIONS` (23 distinct names). Every
   granted `nt4_subscribe()` needs exactly one `nt4_unsubscribe()`. A rejected one must never be
-  released. The budget is 3 permanent subscriptions (a shared `/Canary/` prefix, the
-  `/CameraPublisher` prefix and `/DriverStation/ControlWord`), up to `PAGE_MAX_WIDGETS` (9) for the
+  released. The budget is 12 permanent subscriptions (the common `/Canary/` inputs one by one, the
+  board's own `/Canary/Devices/<id>/` prefix, the `/CameraPublisher` prefix and
+  `/DriverStation/ControlWord`), up to `PAGE_MAX_WIDGETS` (9) for the
   page on screen, and 2 spare. The set is sent as two NT4 subscriptions, one for the permanent names
-  and one for the page, so a page change does not make the server resend every `/Canary/` value.
+  and one for the page, so a page change does not make the server resend every page definition.
   The page owns every widget's subscriptions: `widget_factory_topics()` says what each kind reads,
   the Mounted page records the names it was granted and gives back exactly those, and the widgets
   hold none. `nt4_subscribe_defer_begin()` and `_end()` batch one page switch into
@@ -218,9 +232,11 @@ Rules that shape the code:
   before it is read, and a frame larger than the 8 KB receive buffer is decoded record by record),
   and `NT4_TOPIC_TYPE_MAX` must fit `"struct:<TypeName>"`. The reasons are in
   [internals/gotchas.md](internals/gotchas.md).
-- **Publishers.** The fixed ones are `/Canary/ActivePage` and the debug-log topic. Write-back
+- **Publishers.** The fixed ones are the board's own `Status/*` and debug-log topics, plus, for a
+  lone board, the plain `/Canary/Status/*` and `/Canary/ActivePage`. Write-back
   widgets (command button, selectable, button group, toggle, slider) draw from a pool of
-  `NT4_DYNAMIC_PUBLISHER_MAX` (9) dynamic publishers, one per publishing widget
+  `NT4_DYNAMIC_PUBLISHER_MAX` (11) dynamic publishers, one per publishing widget, two for a log
+  save's turn
   (`nt4_publish_bool_*`, `_string_*`, `_double_*`). The topics the board writes and reads are in
   [nt4-api.md](nt4-api.md).
 - **Structs.** WPILib struct values (`Pose2d`, `ChassisVelocities`, `SwerveModuleVelocity[]`) arrive
@@ -269,17 +285,19 @@ page: [developing.md](developing.md#add-a-page).
 | `Factory` | A bench check on one screen: IPs, battery, CAN, I/O, USB and I2C status. |
 | `SafeAreaCalib` | Corner brackets for tuning the bezel margin. Hidden; a bench tool. |
 
-Page switching (`page_manager_poll()`): on connect it shows whatever `/Canary/ActivePage` names, or
+Page switching (`page_manager_poll()`): on connect it shows whatever the `ActivePage` request names, or
 `Pre-Match` if that names nothing known. While connected it follows later changes. On disconnect it
-returns to `Connecting`, whatever `/Canary/ActivePage` last said. The three **Swipe tiers** are the
+returns to `Connecting`, whatever the request last said. The three **Swipe tiers** are the
 built-in pages, then custom pages (ordered by each page's `order`), then cameras. Left and right
-swipes move within a tier, up and down move between tiers. `src/pages/swipe_tiers.{h,cpp}` owns the
+swipes move within a tier, up and down move between tiers. The robot program can exclude built-in
+pages (`/Canary/ExcludedPages`, [internals/pages.md](internals/pages.md#excluded-built-in-pages)).
+`src/pages/swipe_tiers.{h,cpp}` owns the
 tier table and every rule about it (lookup by key, key collisions, where a page sits, what a swipe
 lands on, the page last shown in each tier); the gesture router, the page indicator and the status
 topics ask it.
 
 Which page is on screen is one decision, `src/pages/active_page_decision.{h,cpp}` (pure,
-host-tested): what a disconnect, a connect and a later `/Canary/ActivePage` request mean, how a
+host-tested): what a disconnect, a connect and a later `ActivePage` request mean, how a
 request that names no page is retried when the page set changes, where leaving the Held page goes,
 and which page replaces one that vanished. `page_manager_poll()` carries it out through the Mounted
 page and asks only when something changed: a connection edge, a new request or a new page set. The
@@ -301,7 +319,8 @@ A robot program publishes one string topic per page, `/Canary/Pages/<key>`, hold
 document (schema version 1, at most 8,000 bytes). `src/pages/page_def_json.c` parses it with no
 defaults, so every widget names its type, label and cells. `src/pages/page_loader.cpp` stores up to
 8 pages, builds the page on demand, replaces a page in place when its value changes, and reports the
-result for each key on `/Canary/Status/Pages`. An invalid update keeps the previous good version.
+result for each key on its `Status/Pages` topic. A topic under the board's own
+`/Canary/Devices/<id>/Pages/` overrides the common one. An invalid update keeps the previous good version.
 The format is in [nt4-api.md](nt4-api.md) and `nt4-pages.schema.json`; the loader's rules are in
 [internals/pages.md](internals/pages.md).
 
@@ -403,7 +422,7 @@ once-a-second stream statistics with `python scripts/udp-log-listen.py`.
   driver polls the FT3168 over I2C and classifies gestures in software. A swipe is at least 80 px or
   a fast flick, under 24 px of movement is a tap, and 700 ms is a long press. Use the SDK's
   `i2c_*_timeout_us()` calls, never `i2c_*_blocking()`, which can hang the loop forever.
-- **Routing** (`src/input/gesture_router.cpp`): swipes change pages by writing `/Canary/ActivePage`,
+- **Routing** (`src/input/gesture_router.cpp`): swipes change pages through `page_request_swipe()`,
   a long press opens the System menu, and a modal overlay (the selectable picker, a slider drag)
   suppresses navigation (`src/widgets/page_modal.{h,cpp}`).
 - **The touchscreen lock** (`src/input/robot_contact_touch.cpp`): while the Robot-contact lock holds
@@ -529,7 +548,7 @@ eviction, the automatic triggers and the export mode:
 ## Debug log and diagnostics
 
 Dev builds only. `src/debug_log.{h,c}` formats log lines and sends them over UART, as UDP datagrams
-(`debug_log_udp.cpp`, port 6810) and to the `/Canary/Status/DebugLog` NT4 topic. There are two
+(`debug_log_udp.cpp`, port 6810) and to the `Status/DebugLog` NT4 topic. There are two
 channels. `debug_log_linef()` is blocking (about 8 ms a line), so use it only for rare events.
 `debug_log_trace_linef()` goes to UDP only, so use it for anything frequent. Listen with
 `python scripts/udp-log-listen.py --port 6810`.
@@ -570,7 +589,8 @@ measure with `python scripts/report-memory.py`. The rules and their reasons:
   flasher and the **Builder** (page map: [site/README.md](../site/README.md)). The flasher is a
   WebUSB page (Chrome or Edge, over HTTPS or localhost): it erases exactly the image's sectors on a
   board in BOOTSEL, writes, reads back and compares SHA-256, then reboots. A release's signed manifest may declare an erasable `saved-logs` range, which the page
-  clears only if the user opts in. Only the `canary` image is offered.
+  clears only if the user opts in. Only the `canary` image is offered. A separate Worker counts flashes
+  and page downloads ([releasing.md](releasing.md#telemetry)).
 - The Builder lays out a custom page by dragging widgets onto a simulated board and exports the
   JSON. The firmware's own parser and page code run in the browser as WebAssembly
   (`tools/pagebuilder/`, `scripts/build-pagebuilder-wasm.py`). `ipk/` and `scripts/build-ipk.py`
@@ -637,7 +657,7 @@ them; anything with a single owning module gets a directory.
 | `src/boards/<id>/` | One directory per board: `board.cmake` (the build's variables), `board_config.h` (the constexpr `BoardInfo` data), its `canary_board_*` implementation, `text_excludes.incl` (its SRAM-resident objects), `boot_trace_files.txt` and the board-only pure helpers and diagnostics (`board_amoled164_mappings.h`, the AMOLED touch/I2C trace `board_touch_trace.*`) |
 | `src/boards/_template/`, `src/boards/default_board.txt` | The skeleton to copy for a new board ([adding-a-board.md](internals/adding-a-board.md)); never built or listed. The one place the default board id is written |
 | `src/board/` | `board.h` interface, `board_info.h` (reads the board's `board_config.h`), display-power output, `sys_clock` (the `CANARY_SYS_CLK_KHZ` overclock) |
-| `src/bootsel/` | Remote BOOTSEL over `/Canary/BootselMode` |
+| `src/bootsel/` | Remote BOOTSEL over `/Canary/BootselMode`, or one board's own |
 | `src/camera/` | Discovery, MJPEG splitter, stream transport, `camera_connection.h` (connect/retry/stall policy and the widget's staleness tracker), `frame_exchange.h` (core0 to core1 frame handoff), core1 decode, scaling, layout, `camera_url_check.h` (checks the untrusted stream URL twice, at discovery and before connecting), `camera_bench.*` (benchmark build only) |
 | `src/diagnostics/` | Diagnostics-page providers, the connection-splash model fetch (`connection_status.cpp`), memory watermarks, the PC-sampling and main-loop profilers (`pc_sample`, `loop_profile`) |
 | `src/display_power/` | Dim and off policy, configuration, `display_power_feed` (hands the robot state and the page inputs to the board) |
@@ -646,15 +666,16 @@ them; anything with a single owning module gets a directory.
 | `src/drivers/lcd147/` | ST7789 display driver of the `lcd147` Reference board |
 | `src/drivers/sd/` | SPI driver for the MicroSD slot (SPI0, GPIO 18-20, chip select 23) |
 | `src/drivers/common/` | Portable helpers: gesture classifier, orientation, motion, pixel shift |
+| `src/identity/` | Device ID and what is derived from it: a board's own topic names, MAC and subnet |
 | `src/img/` | Field map image, pre-turned for each orientation (`scripts/convert-field-image.py`) |
 | `src/input/` | `gesture_router`: where a gesture goes; `hold_decision`: may a hold open the System menu; `robot_contact_touch`: touch off and the border while the Robot-contact lock holds |
-| `src/log_store/` | Saved logs: layout, fetch (`log_fetch`), what starts one on its own (`log_triggers`: the after-match save and the development topics), flash and SD stores, FAT export view, export mode |
+| `src/log_store/` | Saved logs: layout, fetch (`log_fetch`, `log_fetch_session.h`), turns between boards (`log_turn`), what starts one on its own (`log_triggers`: the after-match save and the development topics), flash and SD stores, FAT export view, export mode |
 | `src/network/` | Network candidates and the rotation through them, the USB link, and the shared HTTP and TCP helpers (listed under the table) |
 | `src/nt4/` | NT4 client (see [NT4 client](#nt4-client)) |
 | `src/ws_session/` | WebSocket frames and the per-connection session shared by the NT4 and hub clients |
 | `src/nt4_widgets/` | NT4-bound widget wrappers, `NT4BoundTopic`, numeric lookup |
 | `src/orientation/` | `/Canary/RenderOrientation` feed |
-| `src/pages/` | Page descriptors, manager (`page_manager.cpp`, SRAM-resident; `mounted_page.cpp`, `held_page.cpp` and `swipe_navigation.cpp`, flash: the Mounted page, the held page, the swipe request), the active page decision, swipe tiers, transitions, registry, custom-page parser and loader, the "too small" placeholder (`widget_size_guard.*`, `widget_min_sizes.h`), `builtin/*.json` |
+| `src/pages/` | Page descriptors, manager (`page_manager.cpp`, SRAM-resident; `mounted_page.cpp`, `held_page.cpp` and `swipe_navigation.cpp`, flash: the Mounted page, the held page, the swipe request), the active page decision, swipe tiers, the excluded-pages feed, transitions, registry, custom-page parser and loader, the "too small" placeholder (`widget_size_guard.*`, `widget_min_sizes.h`), `builtin/*.json` |
 | `src/pkg_version/` | Page-builder package version check and its alert |
 | `src/radio/` | Radio status parser, poll schedule, HTTP client |
 | `src/swerve/` | Finds which swerve library (CTRE, YAGSL, AdvantageKit) the robot runs, for `Swerve` and `Field` |

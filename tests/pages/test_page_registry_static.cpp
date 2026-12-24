@@ -504,7 +504,7 @@ static void test_the_connecting_page_is_registered_as_one_full_page_splash(void)
 static void test_the_diagnostics_page_leads_with_the_firmware_version_and_uptime(void) {
   const PageDescriptor *page = find_page("diagnostics");
   TEST_ASSERT_NOT_NULL(page);
-  static const char *const kExpected[] = {"Firmware",     "Uptime",          "RP USB IP",
+  static const char *const kExpected[] = {"Firmware",     "Uptime",          "ID / USB IP",
                                           "NT4 Status",   "NT4 Diagnostics", "Network",
                                           "Alerts Status"};
   TEST_ASSERT_EQUAL_UINT8(sizeof(kExpected) / sizeof(kExpected[0]), page->widget_count);

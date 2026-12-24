@@ -12,10 +12,9 @@
 // Flash-resident glue (not in ld/default_text_excludes.incl): it runs a few
 // times a second at most.
 
-// Subscribes to the AccentColor topic. This is a PERMANENT subscription,
-// one of the five in nt4/nt4_subscriptions.h's budget (never released). It is
-// taken from the shared /Canary/ prefix subscription. Call once at boot,
-// after NT4 is initialized.
+// Subscribes to the AccentColor topic and this board's own prefix, whose AccentColor overrides it
+// (nt4/device_setting.h). Both are PERMANENT subscriptions in nt4/nt4_subscriptions.h's budget
+// (never released). Call once at boot, after NT4 is initialized.
 void accent_color_feed_init();
 
 // Call every main-loop iteration; it reads only when a value changes

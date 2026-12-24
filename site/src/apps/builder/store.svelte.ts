@@ -14,6 +14,7 @@ import { addPage, classifyFile, decodeShare, duplicateKeys, encodeShare, orderCl
 import { serializePage } from "../../lib/builder/serialize.ts";
 import { growToMinimum } from "../../lib/builder/sizing.ts";
 import { SYSTEMCORE } from "../../lib/target.ts";
+import { send } from "../../lib/telemetry/client.ts";
 import { robotSnippet, type Language } from "../../lib/builder/snippets.ts";
 import type { Actions, AppState, PageCheck, Picture } from "../../lib/builder/state.ts";
 
@@ -563,6 +564,7 @@ export class BuilderStore implements AppState {
           await w.write(f.text);
           await w.close();
         }
+        void send({ type: "download" });
         this.note(`Saved ${files.length} page${files.length === 1 ? "" : "s"} into ${this.folder.name}, replacing the files of the same names. Pages removed or renamed here are not deleted there.`);
       } catch (e) {
         if ((e as Error).name !== "AbortError") this.note(`Could not save into the folder: ${(e as Error).message}`);
@@ -574,6 +576,7 @@ export class BuilderStore implements AppState {
       download(f.name, f.text);
       await new Promise((r) => window.setTimeout(r, 250));
     }
+    void send({ type: "download" });
     this.note(`Downloaded ${files.length} file${files.length === 1 ? "" : "s"}: copy them into the robot project's src/main/deploy/pages folder, replacing the old ones.`);
   }
 
@@ -589,6 +592,7 @@ export class BuilderStore implements AppState {
 
   downloadCurrent(): void {
     download(`${this.page.key || "page"}.json`, this.json);
+    void send({ type: "download" });
   }
 
   async loadExample(name: string): Promise<void> {

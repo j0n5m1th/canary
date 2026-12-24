@@ -44,7 +44,8 @@ LVConnectionSplashModel default_connection_status() {
   s.candidates[1].label = "systemcore-usb1";
   std::strcpy(s.candidates[1].ip, "172.26.0.1");
   s.candidates[2].label = "dev-host-dhcp";
-  std::strcpy(s.candidates[2].ip, "192.168.7.2");
+  std::strcpy(s.candidates[2].ip, "172.28.5.2");
+  std::strcpy(s.device_id, "3FA9C2");
   return s;
 }
 LVConnectionSplashModel g_connection_status = default_connection_status();
@@ -80,7 +81,7 @@ bool diagnostics_provide_uptime(char *out, size_t out_size) {
 }
 
 bool diagnostics_provide_usb_ip(char *out, size_t out_size) {
-  fill(out, out_size, "192.168.7.1");
+  fill(out, out_size, "3FA9C2  172.28.5.1");
   return true;
 }
 

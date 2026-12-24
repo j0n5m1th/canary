@@ -1,6 +1,7 @@
 // Robot code that publishes the project's pages. The pages are kept as files in the robot project's
 // deploy directory (src/main/deploy/pages/<key>.json) and published once at start, with the publishers
 // kept in fields so they are not garbage-collected (docs/nt4-api.md, "Robot-code recipes").
+// /Canary/Pages/ reaches every Canary.
 
 export type Language = "java" | "cpp" | "python";
 

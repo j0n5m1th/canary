@@ -10,7 +10,7 @@ next page and reports what the board says about itself:
   heapmin   the lowest FREE C heap in bytes since boot (0 = the next allocation fails)
   lvmax     the highest LVGL pool use, in percent of LV_MEM_SIZE
   iters/s   main-loop iterations per second (a slow loop means the board is struggling)
-  status    how many of the pages /Canary/Status/Pages reports as "ok"
+  status    how many of the pages the board's Status/Pages reports as "ok"
   drops     NT4 connections lost during the step
 
 A step is DEGRADED when a page is refused, the heap gets under --min-heap, the pool over --max-lvmax,
@@ -21,6 +21,9 @@ The board must run a DEV build (a release image has no debug log) that holds eno
     python scripts/build.py --page-limit 16
 (the default build holds 8). Flash it, then:
     python scripts/dev/page-soak.py --from 4 --to 16
+
+With more than one board connected, --device ID picks the one whose status is read (the debug log
+lines are not told apart: soak one board at a time).
 
 --check only builds the page documents and validates them offline (no board, no server).
 Run from any directory; the NT4 server's persist file goes to a temp directory.
@@ -122,11 +125,13 @@ def main():
     ap.add_argument("--max-lvmax", type=int, default=90, help="degraded above this LVGL pool use, percent (default 90)")
     ap.add_argument("--min-iters", type=int, default=3000, help="degraded below this loop rate, iters/s (default 3000)")
     ap.add_argument("--check", action="store_true", help="only validate the generated pages offline")
+    ap.add_argument("--device", help="device ID of the board to read status from, when several are connected")
     args = ap.parse_args()
     if args.check:
         return check(args.to)
 
     sys.path.insert(0, str(ROOT / "scripts"))
+    from canary_devices import device_topic, find_devices, parse_device_id
     from ntcore_import import require_ntcore
 
     ntcore = require_ntcore()
@@ -147,7 +152,6 @@ def main():
                 pubs[topic] = inst.getDoubleTopic(topic).publish()
     page_pubs = {p: inst.getStringTopic(f"/Canary/Pages/Soak{p}").publish() for p in range(1, args.to + 1)}
     active = inst.getStringTopic("/Canary/ActivePage").publish()
-    status = inst.getStringTopic("/Canary/Status/Pages").subscribe("")
     stop = threading.Event()
 
     def drive():
@@ -176,6 +180,15 @@ def main():
     print("waiting for the board to connect ...")
     while not inst.getConnections():
         time.sleep(0.5)
+
+    # A board publishes its status once its clock is synced, a moment after connecting.
+    found = find_devices(ntcore, inst, timeout=30.0, settle=2.0)
+    device = parse_device_id(args.device) if args.device else (found[0] if len(found) == 1 else None)
+    if device not in found:
+        print(f"boards reporting: {', '.join(found) or 'none'}. Give --device with one of them.")
+        stop.set()
+        return 1
+    status = inst.getStringTopic(device_topic(device, "Status/Pages")).subscribe("")
 
     last_safe = None
     print(f"{'pages':>5} {'heapmin':>8} {'lvmax':>6} {'iters/s':>8} {'ok':>6} {'drops':>6}  verdict")

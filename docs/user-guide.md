@@ -27,8 +27,10 @@ says what is happening:
 | `Lost the robot connection` | A connection that worked has dropped. |
 
 Below that, the board names the address it is trying and counts its attempts. It tries three
-addresses in turn, 8 seconds each: the Systemcore's two USB ports, then a computer. Once one
-connects, it stays with it.
+addresses in turn, 8 seconds each: the Systemcore's two fixed USB addresses, then the one where the
+board gives the computer or Systemcore its address. Once one connects, it stays with it. If the
+connection is gone for 30 seconds, it tries all three again, still reading `Reconnecting`. The line
+at the bottom gives the board's **Device ID**.
 
 Once connected, the board shows the page the robot program asks for, or **Pre-Match** if it asks
 for none. Whenever the connection drops, the board goes back to the `Connecting` page.
@@ -77,6 +79,9 @@ A long press does not open the menu:
 Swipe left or right to move through them, in this order. Alerts, Radio, Overview, System and
 Factory, and Code Running on Pre-Match, read the Systemcore. On a computer running the simulator
 they have nothing to show.
+
+Your team can remove built-in pages it does not use, from robot code. A removed page is skipped when
+you swipe and does not show. See [Excluding built-in pages](nt4-api.md#excluding-built-in-pages).
 
 ### Pre-Match
 
@@ -177,7 +182,7 @@ robot signal light. Use it to confirm a Systemcore is healthy before it goes on 
 
 ### Pages you do not swipe to
 
-- **Diagnostics** shows the board's own state: firmware version, uptime, USB address, NT4 status,
+- **Diagnostics** shows the board's own state: firmware version, uptime, Device ID and USB address, NT4 status,
   network and alert status. Open it from the System menu. Tap the X in its corner, or swipe right,
   to leave.
 - **SafeAreaCalib** draws corner brackets for checking the screen's margins. It shows only when the
@@ -311,6 +316,8 @@ can read it later away from the robot.
 
 - **Save logs** copies one bundle when you hold the row. The row shows `Saving N%`, then `Saved`
   or the reason it failed. It never runs while the robot is enabled.
+- With several boards, only one saves at a time. The others show `Waiting turn` and start when it
+  finishes, the lowest Device ID first.
 - The board also saves one bundle by itself after an FMS match, once the robot has been disabled
   for 15 s. This has been tested only with simulated matches, not at a real event.
 - The board keeps up to 32 bundles and deletes the oldest when it needs room.
@@ -371,10 +378,21 @@ Touch it. If it stays dark, unplug the board and plug it in again.
 The robot is enabled, or the board has just connected and is still checking whether it is. See
 [While the robot is enabled](#while-the-robot-is-enabled).
 
+## More than one board
+
+One board needs no setup. You can also plug in several, each in its own USB port, for example one
+beside each mechanism. Each follows the robot program the same way unless it is addressed by its
+**Device ID**, so it can show a different page on each. A
+swipe changes only the board you touch. To find which board is which, read the ID on its
+`Connecting` screen or its Diagnostics page, and label the boards. Swapping two between USB ports
+changes nothing, but replacing a board means a new ID in the robot code. See
+[custom-pages.md](custom-pages.md#more-than-one-board).
+
 ## Glossary
 
 - **BOOTSEL**: the chip's built-in firmware-loading mode (the web flasher calls it flash mode). The
   board shows up as a USB drive named `RP2350` that takes a firmware file.
+- **Device ID**: the six-character name of one board, fixed by its chip.
 - **Driver Station**: the laptop program a drive team uses to enable and disable the robot.
 - **FMS**: the Field Management System, the software that runs matches at an event and controls
   the robots.

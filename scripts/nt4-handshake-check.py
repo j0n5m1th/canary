@@ -8,7 +8,7 @@ import sys
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Listen for a NetworkTables WS handshake and print the payload.")
-    parser.add_argument("--host", default="192.168.7.2", help="Host address to bind (default: 192.168.7.2)")
+    parser.add_argument("--host", default="0.0.0.0", help="Host address to bind (default: 0.0.0.0, every interface)")
     parser.add_argument("--port", type=int, default=5810, help="TCP port to listen on (default: 5810)")
     return parser.parse_args()
 

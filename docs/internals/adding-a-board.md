@@ -17,7 +17,7 @@ functions of `src/board/board.h`, a `board.cmake`, and the display (and touch, I
 
 1. **Copy the skeleton.** `cp -r src/boards/_template src/boards/<id>`. The id is lowercase letters and
    digits (`[a-z0-9]+`): it is the directory, the CMake id, the release `board_target` and what
-   `/Canary/Status` reports. Delete the `message(FATAL_ERROR "... copy me ...")` line in your
+   `Status/Info` reports. Delete the `message(FATAL_ERROR "... copy me ...")` line in your
    `board.cmake` (the template keeps it so nothing can build the template), rename
    `board_template.cpp` to `board_<id>.cpp`, and replace every `_template` and `TODO`. `_template`
    itself is skipped everywhere a board is listed (`scripts/list-boards.py`, CI, `build.py --board`).
