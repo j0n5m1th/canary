@@ -211,7 +211,8 @@ bool nt4_topics_get_announced_type(const char *name, char *out, size_t out_size)
 // Registers a topic announced by the server, matching an existing entry
 // by name (server-assigned ids are per-connection and can change across a
 // reconnect) or creating a new one if the table isn't full. No-op if the
-// table is full and the topic is unseen.
+// table is full and the topic is unseen. Either way, any other entry still
+// holding `id` loses it: the server has given it to this topic.
 void nt4_topics_announce(uint32_t id, const char *name, const char *type);
 
 // Applies a server "unannounce" ({name, id}): removes the topic whose id AND

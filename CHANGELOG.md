@@ -24,7 +24,7 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
 
 - `publish-page.py --device <id>`, and `trigger-bootsel.py --device <id>` or `--all`.
 - A robot program can remove built-in pages your team does not use: publish their keys as a string
-  array on `/Canary/ExcludedPages`, one list for every board. See [docs/nt4-api.md](docs/nt4-api.md#excluding-built-in-pages).
+  array on `/Canary/ExcludedPages`. See [docs/nt4-api.md](docs/nt4-api.md#excluding-built-in-pages).
 
 - The Swerve and Field pages now detect YAGSL and AdvantageKit (the TalonFX and Spark swerve templates) as well as CTRE,
   and read their pose, speeds and module states. Nothing to configure; the topics are in

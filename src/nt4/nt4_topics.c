@@ -319,7 +319,7 @@ static void id_index_insert(size_t slot) {
 }
 
 // Inserting in slot order keeps equal ids (e.g. every local-only topic
-// shares NT4_LOCAL_ONLY_TOPIC_ID, and every topic whose session ended shares
+// shares NT4_LOCAL_ONLY_TOPIC_ID, and every entry without a server id shares
 // NT4_STALE_TOPIC_ID until it is announced again) probed in slot order, so
 // find_by_id() still returns the lowest slot -- exactly what the linear
 // scan it replaced did.
@@ -348,7 +348,8 @@ static void index_new_topic(size_t slot) {
   }
 }
 
-// The id of a topic kept from an earlier session whose id the server has not announced again.
+// The id of an entry that has none from the server: a topic kept from an earlier session and not
+// announced again, or one whose id the server has since given to another topic (retire_id()).
 // Never a real id, like NT4_LOCAL_ONLY_TOPIC_ID below.
 #define NT4_STALE_TOPIC_ID (UINT32_MAX - 1)
 
@@ -433,19 +434,22 @@ bool nt4_topics_get_source_timestamp_us(const char *name, uint64_t *out_us) {
 // no unannounce comes for a topic this board only published, and a pinned entry refuses one. Left in
 // place, the earlier slot would take the new topic's values. The entry keeps its name and value.
 static void retire_id(uint32_t id, const nt4_topic_t *keep) {
-  nt4_topic_t *holder;
-  while ((holder = find_by_id(id)) != NULL && holder != keep) {
-    holder->id = NT4_STALE_TOPIC_ID;
-    s_id_index_dirty = true;
+  if (id >= NT4_STALE_TOPIC_ID) {
+    return;  // the two ids the table keeps for itself, never a server's
+  }
+  // A scan, not find_by_id(): that would rebuild the id index on every announce of a reconnect.
+  for (size_t slot = 0; slot < s_topic_count; ++slot) {
+    if (s_topics[slot].id == id && &s_topics[slot] != keep) {
+      s_topics[slot].id = NT4_STALE_TOPIC_ID;
+      s_id_index_dirty = true;
+    }
   }
 }
 
 void nt4_topics_announce(uint32_t id, const char *name, const char *type) {
   nt4_topic_t *topic = find_by_name(name);
   const bool is_new = topic == NULL;
-  if (topic == NULL || topic->id != id) {
-    retire_id(id, topic);
-  }
+  retire_id(id, topic);
   if (is_new) {
     if (s_topic_count >= NT4_MAX_TOPICS) {
       ++s_dropped_announces;

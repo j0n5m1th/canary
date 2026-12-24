@@ -184,8 +184,8 @@ change or per swipe, not per poll.
 
 ### Excluded built-in pages
 
-`src/pages/excluded_pages_feed.{h,cpp}` reads `/Canary/ExcludedPages` (common only, no per-board
-list) when its value generation changes, turns the names into a bit mask over the built-in tier (`swipe_tiers_exclusion_bit()`) and
+`src/pages/excluded_pages_feed.{h,cpp}` reads `/Canary/ExcludedPages` when its value generation
+changes, turns the names into a bit mask over the built-in tier (`swipe_tiers_exclusion_bit()`) and
 calls `page_manager_set_excluded_pages()`, which re-registers the built-in tier. To the rest of the
 firmware an excluded page is absent: `swipe_tiers_find()` does not return it and it is not a swipe
 target. So leaving an excluded page on screen is the vanished-page fallback, and a request for one
