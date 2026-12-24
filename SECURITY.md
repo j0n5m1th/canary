@@ -31,6 +31,8 @@ Canary is built for a robot network, where every device is trusted.
 - A release build has no debug log and no way to reboot into the bootloader over the network. A
   development build accepts a remote reboot into the bootloader with no authentication, so it is
   not meant for a robot at an event.
+- The Systemcore package lets any device on the Systemcore's USB ports or WiFi reach everything on
+  the robot network, through the Systemcore's own address. Remove the package to undo it.
 - Release images are signed. The web flasher refuses an image whose signature does not verify
   ([docs/releasing.md](docs/releasing.md#the-model)).
 

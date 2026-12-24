@@ -11,4 +11,10 @@ if systemctl is-active --quiet "$PACKAGE_NAME.service"; then
 else
   echo "$PACKAGE_NAME did not start; see: journalctl -u $PACKAGE_NAME"
 fi
+
+# The firewall rules that let USB and WiFi devices reach the radio.
+systemctl enable "$PACKAGE_NAME-radio-forward.service"
+if ! systemctl restart "$PACKAGE_NAME-radio-forward.service"; then
+  echo "radio forwarding did not start; see: journalctl -u $PACKAGE_NAME-radio-forward"
+fi
 exit 0

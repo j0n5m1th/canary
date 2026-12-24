@@ -7,7 +7,10 @@ import http.client
 import importlib.util
 import io
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -156,6 +159,15 @@ class BuildIpkTest(unittest.TestCase):
         for member, _ in self.data.values():
             self.assertEqual((member.uid, member.gid), (0, 0))
 
+    def test_radio_forwarding_is_installed_and_removed_with_the_package(self):
+        self.assertTrue(self.data["./usr/local/bin/canary/radio-forward.sh"][0].mode & 0o111)
+        service = self.data["./etc/systemd/system/canary-radio-forward.service"][1].decode()
+        # ExecStop= would be skipped after a start that failed partway.
+        self.assertIn("\nExecStopPost=/bin/sh /usr/local/bin/canary/radio-forward.sh stop\n", service)
+        unit = 'systemctl {} "$PACKAGE_NAME-radio-forward.service"'
+        for script, verb in (("postinst", "enable"), ("postinst", "restart"), ("prerm", "disable --now")):
+            self.assertIn(unit.format(verb), self.control["./" + script][1].decode())
+
     def test_package_says_its_version_and_that_it_runs_on_a_systemcore(self):
         site = "./usr/local/bin/canary/site/"
         self.assertEqual(json.loads(self.data[site + "version.json"][1]), {"package": "canary", "version": "1.2.3"})
@@ -244,6 +256,67 @@ class ChecksumTest(unittest.TestCase):
             sums, sig = build_ipk.write_checksum(ipk, key_path)
             self.assertEqual(len(sig.read_bytes()), 64)
             key.public_key().verify(sig.read_bytes(), sums.read_bytes())  # raises on a bad signature
+
+
+# Stands in for iptables: keeps one "table chain rule" line per rule, in order, in $IPT_STATE.
+FAKE_IPTABLES = r"""#!/bin/sh
+[ "$1" = -w ] && shift 2
+table=filter
+[ "$1" = -t ] && { table=$2; shift 2; }
+op=$1 chain=$2
+shift 2
+rule="$table $chain $*"
+drop() { grep "$@" "$IPT_STATE" >"$IPT_STATE.new"; mv "$IPT_STATE.new" "$IPT_STATE"; }
+case $op in
+  -N) echo "$table $chain :" >>"$IPT_STATE" ;;
+  -A) echo "$rule" >>"$IPT_STATE" ;;
+  -I) { echo "$rule"; cat "$IPT_STATE"; } >"$IPT_STATE.new"; mv "$IPT_STATE.new" "$IPT_STATE" ;;
+  -D) grep -qxF -- "$rule" "$IPT_STATE" && drop -vxF -- "$rule" ;;
+  -F) drop -v "^$table $chain -" ;;
+  -X) drop -vxF -- "$table $chain :" ;;
+esac
+"""
+
+
+@unittest.skipUnless(shutil.which("sh"), "no POSIX shell")
+class RadioForwardTest(unittest.TestCase):
+    # What is on the box already: the platform's own rules, which the package must leave alone.
+    STOCK = ["filter FORWARD -j DOCKER-USER", "nat POSTROUTING -s 172.17.0.0/16 ! -o docker0 -j MASQUERADE"]
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fake = Path(tmp.name) / "iptables-legacy"
+        fake.write_bytes(FAKE_IPTABLES.encode())
+        fake.chmod(0o755)
+        self.state = Path(tmp.name) / "rules"
+        self.state.write_bytes("".join(f"{r}\n" for r in self.STOCK).encode())
+        self.env = dict(os.environ, PATH=tmp.name + os.pathsep + os.environ["PATH"], IPT_STATE=self.state.as_posix())
+
+    def run_script(self, verb):
+        script = REPO_ROOT / "ipk/overlay/usr/local/bin/canary/radio-forward.sh"
+        subprocess.run([shutil.which("sh"), script.as_posix(), verb], env=self.env, check=True)
+        return self.state.read_text().splitlines()
+
+    def test_start_opens_every_device_interface_and_masquerades(self):
+        rules = self.run_script("start")
+        self.assertEqual(rules[0], "filter FORWARD -j CANARY-FWD")
+        for dev in ("ethadapt+", "usb+", "wlan0"):
+            self.assertIn(f"filter CANARY-FWD -i {dev} -o eth0 -j ACCEPT", rules)
+            self.assertIn(
+                f"filter CANARY-FWD -i eth0 -o {dev} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", rules
+            )
+        self.assertIn("nat CANARY-NAT -o eth0 ! -s 172.17.0.0/16 -j MASQUERADE", rules)
+        self.assertIn("nat POSTROUTING -j CANARY-NAT", rules)
+
+    def test_starting_twice_adds_nothing(self):
+        once = self.run_script("start")
+        self.assertEqual(sorted(self.run_script("start")), sorted(once))
+
+    def test_stop_leaves_only_the_rules_that_were_there(self):
+        self.run_script("start")
+        self.assertEqual(self.run_script("stop"), self.STOCK)
+        self.assertEqual(self.run_script("stop"), self.STOCK)
 
 
 class ServeTest(unittest.TestCase):

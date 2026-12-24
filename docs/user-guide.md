@@ -150,6 +150,10 @@ matches the package, or install the package from the board's release: in the
 [page builder](https://canary.jon-smith.dev/builder/), use "Install the page builder on a
 Systemcore", then drag the package onto the Systemcore's web page.
 
+The package also lets devices on the Systemcore's USB ports or WiFi reach the robot network,
+including the radio, which the [Radio page](#radio) needs. It opens all of the robot
+network, not only the radio, until you remove the package.
+
 ### Radio
 
 The FRC radio's WiFi link: whether it is reachable, its status, SSID, band, signal, signal-to-noise
@@ -364,7 +368,7 @@ after power-up is found when a save starts or the System menu opens.
 | `--` | The value is missing or unreadable. |
 | `None found` on Auto | The robot program has not published an autonomous Selectable. |
 | `No active alerts` | The Systemcore reports no active alerts. |
-| `Reachable: No` on the Radio page | The radio does not answer. |
+| `Reachable: No` on the Radio page | The radio does not answer. A board on a Systemcore's USB port needs the [Systemcore package](#alerts) installed to reach the radio. |
 | `Too small` on a custom page | The page gave a widget less room than it needs. See [Minimum sizes](nt4-api.md#minimum-sizes). |
 | A custom page is missing | Read the page's result on `/Canary/Status/Pages`. See [When a page does not show up](custom-pages.md#when-a-page-does-not-show-up). |
 | A camera message | See [Cameras](#cameras). |

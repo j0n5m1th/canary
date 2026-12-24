@@ -16,6 +16,8 @@ Built and host-tested, not yet run on hardware:
 - **Write-back widgets against a real robot:** a selectable, button group, toggle or slider touched,
   swipes while a picker is open, a touch that wakes a dark screen, portrait, reconnect; `Pre-Match`
   with a real Driver Station and option list, and the auto selectable found and released.
+- **Systemcore package firewall rules:** installing and removing the package from the Systemcore's web
+  page (tried with `opkg`), and a laptop on the Systemcore's WiFi reaching the radio through them.
 - **Systemcore status sources:** the USB, I2C and Wi-Fi AP
   widgets and the package alert against a real Systemcore, including after it reboots.
 - **Two or more boards on one Systemcore** (ADR 0020): run with two, including five Systemcore

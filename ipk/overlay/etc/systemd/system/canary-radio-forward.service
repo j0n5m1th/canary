@@ -1,0 +1,14 @@
+[Unit]
+Description=Canary: let USB and WiFi devices reach the robot network
+Documentation=https://github.com/wpilibsuite/SystemcoreTesting/issues/399
+After=network.target docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /usr/local/bin/canary/radio-forward.sh start
+# Post: also runs when "start" failed partway, so no half set of rules is left behind.
+ExecStopPost=/bin/sh /usr/local/bin/canary/radio-forward.sh stop
+
+[Install]
+WantedBy=multi-user.target

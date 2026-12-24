@@ -517,7 +517,7 @@ each split into a pure protocol file and lwIP glue:
   `http://10.TE.AM.1/status` from the FRC radio about once a second (`radio_client`; the JSON parser
   `radio_status_parser` is pure). The radio's address is derived from the Systemcore's. A stock
   Systemcore does not forward the board's subnet to the radio's, so the page needs the forwarding
-  rule.
+  rules the Systemcore package installs ([ADR 0021](adr/0021-the-systemcore-package-opens-the-firewall.md)).
 - **Restart and reboot** (`src/systemcore_control/`): see [System menu](#system-menu).
 - **Package version** (`src/pkg_version/`): fetches `http://<systemcore>:5804/version.json` every
   15 s and raises a low or medium alert when the page-builder package's version differs from the
@@ -604,6 +604,10 @@ measure with `python scripts/report-memory.py`. The rules and their reasons:
   flasher out, because WebUSB needs HTTPS or localhost and the robot's plain-HTTP address is
   neither. The package is `Architecture: all`, and a systemd unit runs `serve.py` (Python's
   standard server plus the `application/wasm` type).
+- **The package opens the firewall.** A second unit, `canary-radio-forward`, forwards USB and WiFi
+  traffic to the robot network, so a Board on a Systemcore's USB port can reach the radio
+  ([ADR 0021](adr/0021-the-systemcore-package-opens-the-firewall.md), which also says how to remove
+  it).
 
 Site commands, signing and hosting: [site/README.md](../site/README.md) and
 [releasing.md](releasing.md).
@@ -720,7 +724,7 @@ The pieces of `src/network/`:
 | `tools/` | `lv_preview/`, `pagebuilder/`, `promo/`, `camera_bench/` (JPEG fixtures for the on-device decode bench) |
 | `img/` | Logo assets (`logo.svg`) used by README and the style guide |
 | `site/` | Web site: docs, flasher and page builder (Astro, Svelte 5, TypeScript; layout in site/README.md) |
-| `ipk/` | Systemcore package for the page builder |
+| `ipk/` | Systemcore package: the page builder, the docs and the radio forwarding rules |
 | `scripts/` | Build, test, flash, preview, release and Systemcore scripts: [internals/scripts-reference.md](internals/scripts-reference.md) |
 | `examples/pages/` | Working custom-page JSON files |
 | `docs/` | This documentation; `docs/internals/` for contributor detail |

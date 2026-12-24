@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Builds the Systemcore package (IPK) that serves the web page builder and the docs.
 
-The package is ipk/ (control files, systemd unit, serve.py) plus the Systemcore build of the site (site/dist/,
+The package is ipk/ (control files, systemd units, serve.py) plus the Systemcore build of the site (site/dist/,
 made by `node build.mjs --systemcore --require-pagebuilder`): the page builder as the root page, the docs under
 /docs/ with their search index (so the references work with no internet), and the policy that lets the builder
 reach the hub. The flasher does not ship: it needs WebUSB, which a page served over the robot's plain http address
 cannot use.
+It also installs radio-forward.sh and its unit, the firewall rules that let USB and WiFi devices reach the radio.
 Install it by dragging the .ipk onto the Systemcore web UI; it then serves http://<robot>:5804/.
 
     python scripts/build-ipk.py [--dist site/dist] [--out dist/ipk] [--version X.Y.Z]
@@ -47,7 +48,7 @@ REQUIRED = [
 ]
 # What the Systemcore build's policy says (site/src/csp.mjs: CSP_SYSTEMCORE).
 CSP_CONNECT_PACKAGE = "connect-src 'self' ws://*:6810;"
-SCRIPTS = {"postinst", "prerm", "postrm", "serve.py"}
+SCRIPTS = {"postinst", "prerm", "postrm", "serve.py", "radio-forward.sh"}
 DEFAULT_EPOCH = 1767225600  # 2026-01-01
 
 

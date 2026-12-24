@@ -36,6 +36,10 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
 - The website now anonymously counts firmware flashes (and whether they worked) and page JSON downloads from the
   builder. Details are on the site's Privacy page.
 
+- The Systemcore package now lets boards and other devices on the Systemcore's USB ports or WiFi
+  reach the radio, and the rest of the robot network, with nothing else to set up. Removing the
+  package removes the firewall rules.
+
 ### Changed
 
 - The page-builder version alert is named `page-builder-version.<Device ID>`.

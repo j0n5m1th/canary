@@ -52,8 +52,18 @@ _Avoid_: Log dump, diagnostics bundle
 An entry in the Systemcore's alert table, shown on the Alerts page and counted by the Alert Count widget. It comes from the Hub's `/Netcomm/Alerts/` topics, never from the Driver Station's port.
 _Avoid_: Warning, notification
 
+**Systemcore package**:
+The optional package a team installs on the Systemcore: it serves the page builder and the docs from
+the robot, and opens the firewall so devices on USB and WiFi reach the Robot network.
+_Avoid_: Page builder package, IPK (in prose)
+
+**Robot network**:
+The wired network on the Systemcore's `eth0`, with the radio on it. The Systemcore's USB ports and
+WiFi are not part of it.
+_Avoid_: Field network, robot segment
+
 **Package alert**:
-The Alert the Board adds itself when the page builder package on the Systemcore is a different version from the firmware: low for a minor or patch difference, medium for a major one.
+The Alert the Board adds itself when the Systemcore package is a different version from the firmware: low for a minor or patch difference, medium for a major one.
 _Avoid_: Version warning
 
 ### Fetching from the Systemcore

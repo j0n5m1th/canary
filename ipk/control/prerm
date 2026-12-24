@@ -5,4 +5,7 @@ if systemctl is-active --quiet "$PACKAGE_NAME.service"; then
   systemctl stop "$PACKAGE_NAME.service"
 fi
 systemctl disable "$PACKAGE_NAME.service" 2>/dev/null || true
+
+# Stopping it removes the firewall rules.
+systemctl disable --now "$PACKAGE_NAME-radio-forward.service" 2>/dev/null || true
 exit 0

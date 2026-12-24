@@ -1,6 +1,6 @@
 Package: canary
 Version: 0.0.0
-Description: Canary page builder and documentation.
+Description: Canary page builder and documentation, and robot network access for USB and WiFi devices.
 Replaces: canary-page-builder
 Conflicts: canary-page-builder
 Section: development

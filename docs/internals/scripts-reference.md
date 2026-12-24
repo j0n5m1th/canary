@@ -362,8 +362,8 @@ workflow.
 
 ## `scripts/build-ipk.py`
 
-Builds the Systemcore package that serves the page builder and the docs (`ipk/`: control files, systemd unit,
-`serve.py`) from the built site: `python scripts/build-ipk.py [--dist site/dist] [--out dist/ipk]
+Builds the Systemcore package that serves the page builder and the docs (`ipk/`: control files, systemd units,
+`serve.py`, `radio-forward.sh`) from the built site: `python scripts/build-ipk.py [--dist site/dist] [--out dist/ipk]
 [--version X.Y.Z]` (version defaults to `VERSION`). It also writes `<ipk>.sha256` and, with the
 release key (`--key` or `CANARY_RELEASE_KEY`), `<ipk>.sha256.sig` (needs `cryptography`). It is
 pure Python (writes the `ar`/tar itself, so no `ar`, `yq` or `opkg-build`) and reproducible, and
@@ -437,7 +437,7 @@ Both accept `--host`/`--user`/`--password`/`--hostkey` overrides; see `--help`.
 
 ## `scripts/systemcore/systemcore_radio_forward_apply.py` / `scripts/systemcore/systemcore_radio_forward_rollback.py`
 
-Over SSH, add (or remove) one narrow Systemcore firewall rule chain so a USB- or WiFi-attached board can reach the FRC radio's HTTP status endpoint (`--radio-ip`; `--no-e2e-test` skips the end-to-end check). Same connection options as the hot-plug scripts. The rule covers USB network adapters (`ethadaptN` or `usbN`) and the WiFi AP. Run apply again over an older install to update its rules.
+Over SSH, add (or remove) one narrow Systemcore firewall rule chain so a USB- or WiFi-attached board can reach the FRC radio's HTTP status endpoint (`--radio-ip`; `--no-e2e-test` skips the end-to-end check). Same connection options as the hot-plug scripts. The rule covers USB network adapters (`ethadaptN` or `usbN`) and the WiFi AP. Run apply again over an older install to update its rules. The [Systemcore package](#scriptsbuild-ipkpy) installs its own, wider rules, so a robot with the package does not need this.
 
 ## `scripts/systemcore/sniff_1740.py`
 
