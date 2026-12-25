@@ -715,8 +715,8 @@ WebSocket reconnect alone does not evict.
 <a id="nt4-conn-011"></a>
 ## NT4-CONN-011
 
-Through the real binary-frame decoder, a string[] on a topic whose name ends in `/options`, or on
-`/Canary/ExcludedPages`, keeps every element in order (not just `mjpg:` ones); beyond 16 elements, or an element over 31 bytes, is
+Through the real binary-frame decoder, a string[] on a topic whose name ends in `/options`, or on the
+topic registered with `nt4_binary_frame_keep_whole()` (NT4-LAYER-002), keeps every element in order (not just `mjpg:` ones); beyond 16 elements, or an element over 31 bytes, is
 dropped (trace-logged), never fails the frame or overflows; it shares the string[] pool, so a
 full pool keeps the previous value and drops the new one; camera `streams` arrays keep their
 `mjpg:` filtering unchanged.

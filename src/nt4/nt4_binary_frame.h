@@ -46,6 +46,12 @@ typedef enum {
   NT4_BINARY_FRAME_MALFORMED,  // stopped at bytes that are not a record at all
 } nt4_binary_frame_result_t;
 
+// Names one topic whose string[] value is kept whole (within the NT4_OPTION_LIST_* limits of
+// nt4_topics.h), as a "<base>/options" list is, rather than filtered to its
+// NT4_STRING_ARRAY_KEEP_PREFIX elements: an application's own list. The string is borrowed and must
+// outlive the registration; NULL removes it. One registration at a time.
+void nt4_binary_frame_keep_whole(const char *name);
+
 // Processes every record in data[0, len), accumulating into *stats
 // (fields are only ever incremented, never reset -- callers own the
 // lifetime of the counters). Each record's extent is found before it is

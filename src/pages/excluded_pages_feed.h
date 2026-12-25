@@ -9,6 +9,10 @@
 // Nothing is stored: the Robot program publishes it (ADR 0003). The page manager holds the
 // topic's permanent subscription. Flash-resident: a generation check per main-loop iteration.
 
+// Call once at boot, before the main loop decodes anything: tells the NT4 decoder to keep every entry of the list (other
+// string[] topics keep only their "mjpg:" ones).
+void excluded_pages_feed_init();
+
 // Call once per main-loop iteration, after page_manager_init(), before page_manager_poll().
 void excluded_pages_feed_poll();
 

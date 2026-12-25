@@ -77,7 +77,6 @@ GENERIC_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".inc", ".def"}
 NOT_YET_GENERIC = frozenset(
     {
         "src/nt4/networktables_ws.c",
-        "src/nt4/nt4_binary_frame.c",
         "src/nt4/nt4_publishers.c",
     }
 )

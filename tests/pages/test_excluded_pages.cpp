@@ -1,4 +1,5 @@
-// BEHAVIOR: PAGE-056 (see docs/internals/behavior.md; audited by scripts/check-behavior-links.py)
+// BEHAVIOR: PAGE-056, NT4-LAYER-002 (see docs/internals/behavior.md; audited by
+// scripts/check-behavior-links.py)
 //
 // /Canary/ExcludedPages end to end: a string[] as a server sends it, through the real announce
 // parser and binary-frame decoder into the real topic table, read by the real feed and applied by the
@@ -172,6 +173,7 @@ void setUp() {
   page_loader_init();
   excluded_pages_feed_reset_for_test();
   page_manager_init(g_screen, kBuiltinPages, kBuiltinPageCount);
+  excluded_pages_feed_init();
   poll();
   announce(kExcludedId, NT4_EXCLUDED_PAGES_TOPIC, "string[]");
   announce(kActivePageId, NT4_ACTIVE_PAGE_TOPIC, "string");

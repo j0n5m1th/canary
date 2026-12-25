@@ -116,7 +116,7 @@ typedef enum {
 // NT4_STRING_ARRAY_ENTRY_MAX (512) bytes -- one per Selectable on a page,
 // four by layout -- and NT4_STRING_ARRAY_SMALL_SLOTS entries of
 // NT4_STRING_ARRAY_VALUE_MAX (384) bytes for the camera "streams" arrays (the real
-// 2-camera sample needed one each) and for NT4_EXCLUDED_PAGES_TOPIC. An array takes the
+// 2-camera sample needed one each) and for an application's own list. An array takes the
 // first free entry big enough for it, smallest class first, so a camera array only lands in
 // a large entry once the small ones are gone. An EMPTY array (a camera "modes" array, which the
 // retention policy empties, or a selectable's "options": []) takes no entry at all.
@@ -136,8 +136,8 @@ typedef enum {
 // Dropped elements are logged on the trace channel by the decoder, never an
 // error: an oversize value does not abort the frame. Option lists share the
 // string[] pool above; a full-size one (16 x (31 + NUL) = 512 bytes) needs one
-// of its large entries. NT4_EXCLUDED_PAGES_TOPIC (nt4_topic_names.h) is kept the
-// same way, under the same limits (every built-in page key fits them).
+// of its large entries. A topic registered with nt4_binary_frame_keep_whole() is kept
+// the same way, under the same limits.
 #define NT4_OPTION_LIST_NAME_SUFFIX "/options"
 #define NT4_OPTION_LIST_MAX_ELEMENTS 16
 #define NT4_OPTION_LIST_MAX_ELEMENT_LEN 31

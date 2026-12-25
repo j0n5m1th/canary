@@ -15,8 +15,8 @@
 #define NT4_PAGES_TOPIC_PREFIX "/Canary/Pages/"
 
 // A string[] of built-in page keys the Robot program does not want shown (read by
-// pages/excluded_pages_feed.cpp). Named here because the binary-frame decoder needs it too: unlike
-// most string[] topics, every element of this one is kept.
+// pages/excluded_pages_feed.cpp, which registers it with the binary-frame decoder so that, unlike
+// most string[] topics, every element is kept).
 #define NT4_EXCLUDED_PAGES_TOPIC "/Canary/ExcludedPages"
 
 // The topics of one Board (its own inputs and /Canary/Devices/<id>/Status/*) are named in

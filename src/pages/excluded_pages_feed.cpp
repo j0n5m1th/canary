@@ -5,6 +5,7 @@
 #include "canary_nt4/nt4_topic_names.h"
 #include "debug_log.h"
 #include "nt4/networktables_ws.h"
+#include "nt4/nt4_binary_frame.h"
 #include "page_keys.h"
 #include "pages/page_manager.h"
 #include "pages/swipe_tiers.h"
@@ -30,6 +31,10 @@ uint32_t read_mask() {
 }
 
 }  // namespace
+
+void excluded_pages_feed_init() {
+  nt4_binary_frame_keep_whole(NT4_EXCLUDED_PAGES_TOPIC);
+}
 
 void excluded_pages_feed_poll() {
   const uint32_t generation = nt4_value_generation_ref(&s_ref, NT4_EXCLUDED_PAGES_TOPIC);

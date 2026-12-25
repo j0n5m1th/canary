@@ -14,6 +14,7 @@
 #include "unity.h"
 
 void setUp(void) {
+  nt4_binary_frame_keep_whole(NULL);
   nt4_topics_reset();
 }
 void tearDown(void) {}
@@ -100,8 +101,34 @@ static void test_options_are_not_filtered_by_the_mjpg_prefix(void) {
   expect_element("/a/streams", 0, "mjpg:y");
 }
 
-// /Canary/ExcludedPages is kept whole like an option list, not filtered to "mjpg:" elements.
+// A topic the application registers is kept whole like an option list; any other string[] is
+// filtered to its "mjpg:" elements, and so is that one once the registration is gone.
+// BEHAVIOR: NT4-LAYER-002
+static void test_only_a_registered_topic_is_kept_whole(void) {
+  announce_options(2, "/app/names");
+  const char *both[] = {"one", "two"};
+  uint8_t record[64];
+  const size_t record_len = build_array_record(record, sizeof(record), 2, both, 2);
+  nt4_binary_frame_stats_t before = zero_stats();
+  size_t kept = 9;
+  TEST_ASSERT_TRUE(nt4_binary_frame_apply(record, record_len, &before));
+  TEST_ASSERT_TRUE(nt4_topics_get_string_array_count("/app/names", &kept));
+  TEST_ASSERT_EQUAL_size_t(0, kept);
+
+  nt4_binary_frame_keep_whole("/app/names");
+  TEST_ASSERT_TRUE(nt4_binary_frame_apply(record, record_len, &before));
+  TEST_ASSERT_TRUE(nt4_topics_get_string_array_count("/app/names", &kept));
+  TEST_ASSERT_EQUAL_size_t(2, kept);
+
+  nt4_binary_frame_keep_whole(NULL);
+  TEST_ASSERT_TRUE(nt4_binary_frame_apply(record, record_len, &before));
+  TEST_ASSERT_TRUE(nt4_topics_get_string_array_count("/app/names", &kept));
+  TEST_ASSERT_EQUAL_size_t(0, kept);
+}
+
+// The list of excluded pages, registered as excluded_pages_feed_init() does.
 static void test_the_excluded_pages_list_is_kept_whole(void) {
+  nt4_binary_frame_keep_whole("/Canary/ExcludedPages");
   announce_options(1, "/Canary/ExcludedPages");
   const char *items[] = {"FMS", "Radio", "Factory"};
   uint8_t data[128];
@@ -428,6 +455,7 @@ static void test_four_full_option_lists_and_two_camera_arrays_fit_and_an_eighth_
   TEST_ASSERT_TRUE(nt4_topics_get_string_array_count("/CameraPublisher/c1/streams", &count));
   TEST_ASSERT_EQUAL_size_t(2, count);
   // The third small entry is for the excluded pages: the whole list of built-in pages fits it.
+  nt4_binary_frame_keep_whole("/Canary/ExcludedPages");
   const char *excluded[] = {"Pre-Match", "FMS",      "Swerve", "Field",  "Alerts",
                             "Radio",     "Overview", "System", "Factory"};
   announce_options(31, "/Canary/ExcludedPages");
@@ -475,6 +503,7 @@ int main(void) {
   RUN_TEST(test_a_normal_options_list_is_kept_whole_in_the_robots_order);
   RUN_TEST(test_an_empty_options_array_is_stored_as_zero_elements);
   RUN_TEST(test_options_are_not_filtered_by_the_mjpg_prefix);
+  RUN_TEST(test_only_a_registered_topic_is_kept_whole);
   RUN_TEST(test_the_excluded_pages_list_is_kept_whole);
   RUN_TEST(test_sixteen_options_of_31_bytes_fit_exactly);
   RUN_TEST(test_options_beyond_16_are_dropped_not_fatal);

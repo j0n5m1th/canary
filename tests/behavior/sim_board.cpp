@@ -23,6 +23,7 @@
 #include "nt4/nt4_clock_sync.h"
 #include "nt4/nt4_topics.h"
 #include "camera/camera_pages.h"
+#include "pages/excluded_pages_feed.h"
 #include "pages/page_loader.h"
 #include "pages/page_manager.h"
 #include "widgets/page_modal.h"
@@ -187,6 +188,7 @@ void boot() {
   g_touch->register_indev();
 
   page_manager_init(lv_screen_active(), kBuiltinPages, kBuiltinPageCount);
+  excluded_pages_feed_init();
   page_loader_init();
   camera_pages_init();
   robot_contact_init();

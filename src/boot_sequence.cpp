@@ -31,6 +31,7 @@
 #include "network/network_candidates.h"
 #include "network/usb_netif.h"
 #include "camera/camera_pages.h"
+#include "pages/excluded_pages_feed.h"
 #include "pages/page_loader.h"
 #include "pages/page_manager.h"
 #include "pages/page_registry.h"
@@ -173,6 +174,7 @@ void boot_ui_and_clients(uint32_t (*lvgl_tick)()) {
   boot_trace_mark("bootsel_trigger_init()");
   bootsel_trigger_init();
   accent_color_feed_init();
+  excluded_pages_feed_init();
   render_orientation_feed_init();
   robot_contact_init();
   // The Hub client and the HTTP status clients of the Systemcore, in the order
