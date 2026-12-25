@@ -33,7 +33,7 @@
 
 // Subscribes to NT4_BOOTSEL_MODE_TOPIC. Call once at startup, after
 // nt4_start() -- a permanent subscription
-// (see nt4_subscriptions.h's NT4_MAX_SUBSCRIPTIONS comment for the budget
+// (see docs/internals/pages.md, "Subscription budget", for the budget
 // this reserves). Nothing on the board publishes this topic: it is read only,
 // and a `true` already present when a connection opens is ignored (see
 // bootsel_trigger_policy.h).

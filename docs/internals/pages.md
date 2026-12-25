@@ -99,7 +99,10 @@ only when its last reference is released. Several widgets often want the same to
 - Permanent subscriptions use `nt4_subscribe_permanent()`. Never route per-page changes through the
   permanent set.
 - `NT4_MAX_SUBSCRIPTIONS` is 23 distinct names: 12 permanent, up to `PAGE_MAX_WIDGETS` (9) for the
-  page on screen, and 2 spare. Raising `PAGE_MAX_WIDGETS` or adding a permanent subscription means
+  page on screen, and 2 spare. The permanent ones are the common `/Canary/` inputs one by one
+  (`ActivePage`, `ExcludedPages`, `AccentColor`, `RenderOrientation`, `Pages/`, and in development
+  builds `BootselMode`, `LogSave`, `LogExport`, `DevMatch`), this Board's own `/Canary/Devices/<id>/`
+  prefix, `/CameraPublisher` and `/DriverStation/ControlWord`. Raising `PAGE_MAX_WIDGETS` or adding a permanent subscription means
   raising `NT4_MAX_SUBSCRIPTIONS` to match.
 
 `tests/pages/test_page_activation_memory.cpp` cycles every built-in page, and a custom page using

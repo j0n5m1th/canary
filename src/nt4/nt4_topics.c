@@ -106,20 +106,16 @@ static bool s_string_array_pool_full_logged;
 
 // Bumped only when a NEW topic enters the table or an existing one changes
 // type (see nt4_topics_revision() in the header). A caller that re-scans
-// the table every poll (camera/camera_pages.cpp) uses this to skip scans
+// the table every poll uses this to skip scans
 // that provably can't find anything new.
 static uint32_t s_revision;
 
-// Open-addressing hash indexes over s_topics[], one keyed by name and one
-// by server id, each holding (slot index + 1), 0 = empty, linear probing.
-// Linear scans are too slow here: on the board a scan of a
-// ~170-topic table costs ~10us (~8 cycles/entry at 150MHz) -- measured with
-// the main-loop profiler (CANARY_LOOP_PROFILE in diagnostics/loop_profile.h). Two
-// callers do a by-name lookup every main-loop iteration
-// (page_manager_poll()'s ActivePage read, bootsel_trigger_poll()), which
-// alone cut the connected main loop from ~54k to ~21k iterations/s, and
-// every incoming value record did two by-id scans. Sized at 2x
-// NT4_MAX_TOPICS so the load factor never exceeds 0.5.
+// Open-addressing hash indexes over s_topics[], one keyed by name and one by server id, each
+// holding (slot index + 1), 0 = empty, linear probing. Linear scans are too slow here: on the board
+// a scan of a ~170-topic table costs ~10us (~8 cycles/entry at 150MHz) -- measured with the
+// main-loop profiler (CANARY_LOOP_PROFILE). Two by-name lookups on every main-loop iteration cut
+// the connected main loop from ~54k to ~21k iterations/s, and every incoming value record did two
+// by-id scans. Sized at 2x NT4_MAX_TOPICS so the load factor never exceeds 0.5.
 #define NT4_TOPIC_INDEX_SIZE 256
 _Static_assert((NT4_TOPIC_INDEX_SIZE & (NT4_TOPIC_INDEX_SIZE - 1)) == 0,
                "index size must be a power of two");
@@ -261,7 +257,7 @@ const char *nt4_topics_name_at(size_t index) {
   // name out. Valid until the next nt4_topics_reset() or eviction
   // (nt4_topics_unannounce(), which moves the last topic into the freed
   // slot); announces only ever append and find_by_name() matches in place,
-  // so a caller enumerating the whole table in one pass (camera/camera_pages.cpp) can read each
+  // so a caller enumerating the whole table in one pass can read each
   // name through this pointer with no copy at all.
   if (index >= s_topic_count) {
     return NULL;

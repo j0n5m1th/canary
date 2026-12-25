@@ -174,9 +174,10 @@ Firmware version and other device state live on the hidden `diagnostics` page.
 
 | ID | Behavior | Spec | Tests |
 |----|----------|------|-------|
-| NT4-LAYER-001 | The WebSocket and NT4 client is general | Nothing under `src/ws_session/` or `src/nt4/` includes a `canary_nt4/` or `identity/` header or spells a `/Canary` topic, apart from the files the check still lists as not yet separated. | review: a Python check (`tests/scripts/`, the module boundary file), run by `run-tests.py` and CI; the link checker scans only C/C++ tests |
+| NT4-LAYER-001 | The WebSocket and NT4 client is general | Nothing under `src/ws_session/` or `src/nt4/` includes a `canary_nt4/` or `identity/` header or names Canary, in code or comments (the `CANARY_*` build macros aside). | review: a Python check (`tests/scripts/`, the module boundary file), run by `run-tests.py` and CI; the link checker scans only C/C++ tests |
 | NT4-LAYER-002 | The decoder keeps whole the string[] topics it is told about | The topic registered with `nt4_binary_frame_keep_whole()` keeps every element, as a `<base>/options` list does; any other string[] keeps its `mjpg:` elements. Canary registers `/Canary/ExcludedPages`. | `test_excluded_pages`, `test_option_list` |
 | NT4-LAYER-003 | The publishers take the application's topics through one client | An application registers callbacks for a session opening and closing, declarations, polls and log lines, and publishes under its own pubuids. With none registered, only the widgets' publishers go out. Canary's status topics, lone-board names and device watch are one such client. | `test_nt4_publisher_client` |
+| NT4-LAYER-004 | The general client takes little from the project | Beside its own modules, lwIP, the Pico SDK and the C library, it includes only `debug_log.h`, `compiler_attrs.h`, `cstr_copy.h`, `lwip_tcp_close.h`, `network/tcp_queue.h` and `tusb.h`. | review: a Python check (`tests/scripts/`, the module boundary file), run by `run-tests.py` and CI; the link checker scans only C/C++ tests |
 
 ## 6. Custom pages (robot-published, `/Canary/Pages/<key>`)
 

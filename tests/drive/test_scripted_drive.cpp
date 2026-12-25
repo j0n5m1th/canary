@@ -44,6 +44,7 @@
 #include "lvgl.h"
 
 #include "board/board_info.h"
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "drive/nt4_server_sim.h"
 
 #include "diagnostics/diagnostics.h"

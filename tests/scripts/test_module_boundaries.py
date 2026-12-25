@@ -24,19 +24,19 @@ fail on anything outside the allowlist.
    reach -- a ../ walk just hides which module a header came from.
 4. The WebSocket and NT4 implementation (src/ws_session, src/nt4) is general: it knows nothing of
    this product. What does lives in src/canary_nt4 and src/identity, which include it, never the
-   reverse (NT4-LAYER-001).
+   reverse (NT4-LAYER-001), and it takes little else from the project (NT4-LAYER-004).
 """
 
 import re
 import unittest
 from pathlib import Path
 
-import test_comment_references as refs  # the comment-aware C/C++ scanner
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_ROOT = REPO_ROOT / "src"
 
 QUOTED_INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
+ANY_INCLUDE = re.compile(r'^\s*#\s*include\s+(["<])([^">]+)[">]', re.MULTILINE)
 
 CLIENT_MODULES = (
     "nt4",
@@ -69,29 +69,27 @@ DRIVERS_ALLOWED_SEGMENTS = ("drivers", "boards")
 
 GENERIC_MODULES = ("ws_session", "nt4")
 PRODUCT_INCLUDE = re.compile(r'^\s*#\s*include\s+["<](?:canary_nt4|identity)/', re.MULTILINE)
-PRODUCT_TOPIC = re.compile(r"/canary", re.IGNORECASE)
 GENERIC_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".inc", ".def"}
 
-# Generic files that still know the product, until the refactor that separates them is finished. The
-# test fails both for a new offender and for one listed here that no longer is, so this only shrinks.
-NOT_YET_GENERIC = frozenset(
-    {
-        "src/nt4/networktables_ws.c",
-    }
+# Everything the general code includes beyond its own modules and the C library. A reused copy has to
+# bring these, so the list is closed.
+GENERIC_MAY_INCLUDE = frozenset(
+    {"compiler_attrs.h", "cstr_copy.h", "debug_log.h", "lwip_tcp_close.h", "network/tcp_queue.h", "tusb.h"}
 )
+LIBRARY_PREFIXES = ("lwip/", "pico/")
+# "Canary" anywhere, comments included, apart from the build macros (CANARY_RELEASE and the like).
+PRODUCT_NAME = re.compile(r"canary(?!(?-i:_[A-Z]))", re.IGNORECASE)
 
 
 def rel(path):
     return path.relative_to(REPO_ROOT).as_posix()
 
 
-def knows_the_product(path):
-    text = path.read_text(encoding="utf-8", errors="replace")
-    if PRODUCT_INCLUDE.search(text):
-        return True
-    # Outside comments only: the scanner knows a "//" inside a string is not one.
-    in_comments = sum(len(PRODUCT_TOPIC.findall(comment)) for _, comment in refs.c_comments(text))
-    return len(PRODUCT_TOPIC.findall(text)) > in_comments
+def generic_sources():
+    for module in GENERIC_MODULES:
+        for path in sorted((SRC_ROOT / module).rglob("*")):
+            if path.suffix in GENERIC_SUFFIXES:
+                yield path
 
 
 def quoted_includes(path):
@@ -125,19 +123,43 @@ class ModuleBoundaryTest(unittest.TestCase):
 
     # BEHAVIOR: NT4-LAYER-001
     def test_generic_nt4_code_knows_nothing_of_the_product(self):
-        offenders = set()
-        for module in GENERIC_MODULES:
-            for path in sorted((SRC_ROOT / module).rglob("*")):
-                if path.suffix in GENERIC_SUFFIXES and knows_the_product(path):
-                    offenders.add(rel(path))
+        offenders = []
+        for path in generic_sources():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if PRODUCT_INCLUDE.search(text):
+                offenders.append(f"{rel(path)}: includes a product header")
+            offenders += [
+                f"{rel(path)}:{number}: {line.strip()}"
+                for number, line in enumerate(text.splitlines(), 1)
+                if PRODUCT_NAME.search(line)
+            ]
         self.assertEqual(
-            sorted(offenders - NOT_YET_GENERIC),
+            offenders,
             [],
-            "src/ws_session and src/nt4 may not include canary_nt4/ or identity/ headers or spell a "
-            "/Canary topic; put that code in src/canary_nt4",
+            "src/ws_session and src/nt4 may not include canary_nt4/ or identity/ headers or name Canary, "
+            "in code or in comments; put that in src/canary_nt4: " + "; ".join(offenders),
         )
+
+    # BEHAVIOR: NT4-LAYER-004
+    def test_generic_nt4_code_depends_on_little_of_the_project(self):
+        offenders = []
+        for path in generic_sources():
+            for quote, inc in ANY_INCLUDE.findall(path.read_text(encoding="utf-8", errors="replace")):
+                # Found as the compiler would: beside the file (quotes only), then under src/.
+                places = [path.parent / inc] if quote == '"' else []
+                found = next((p for p in (*places, SRC_ROOT / inc) if p.is_file()), None)
+                if found and found.resolve().relative_to(SRC_ROOT).parts[0] in GENERIC_MODULES:
+                    continue
+                if inc in GENERIC_MAY_INCLUDE or inc.startswith(LIBRARY_PREFIXES):
+                    continue
+                if quote == "<" and not found:
+                    continue
+                offenders.append(f"{rel(path)} -> {inc}")
         self.assertEqual(
-            sorted(NOT_YET_GENERIC - offenders), [], "these are general now: take them out of NOT_YET_GENERIC"
+            offenders,
+            [],
+            "src/ws_session and src/nt4 take from the project only what GENERIC_MAY_INCLUDE lists; found: "
+            + ", ".join(offenders),
         )
 
     def test_drivers_stay_below_the_modules(self):

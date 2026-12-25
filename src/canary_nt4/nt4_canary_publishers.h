@@ -24,6 +24,10 @@ bool nt4_watch_devices(void);
 // /Canary/ActivePage for its swipes. Off again withdraws them. A new session starts with them off.
 void nt4_set_plain_topics(bool on);
 
+// Writes `key` to the common /Canary/ActivePage, and mirrors it locally, while this is the lone
+// Board; otherwise does nothing. Called only by pages/page_request.cpp.
+void nt4_set_active_page(const char *key);
+
 #ifdef __cplusplus
 }
 #endif

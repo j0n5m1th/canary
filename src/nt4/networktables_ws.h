@@ -7,8 +7,8 @@
 #include "nt4/nt4_topics.h"               // nt4_topic_ref_t
 #include "nt4/nt4_transport_lifecycle.h"  // nt4_state_t
 
-// The publish surface (the publish limits and the dynamic publishers) lives in
-// nt4/nt4_publish.h; the board's own topics (nt4_status_topic_t) in canary_nt4/nt4_status_topics.h.
+// The publish surface (the publish limits and the widgets' publishers) lives in nt4/nt4_publish.h;
+// an application's own topics in nt4/nt4_publisher_client.h.
 
 #ifdef __cplusplus
 extern "C" {
@@ -16,10 +16,6 @@ extern "C" {
 
 void nt4_start(const char *server_ip, uint16_t port, const char *client_name);
 void nt4_poll(void);
-
-// Writes `key` to the common /Canary/ActivePage, and mirrors it locally, while this is the lone
-// board (canary_nt4/nt4_solo.h); otherwise does nothing. Called only by pages/page_request.cpp.
-void nt4_set_active_page(const char *key);
 
 const char *nt4_status(void);
 // The transport phase itself, for code that branches on it (the "Connecting" splash's
@@ -38,8 +34,8 @@ const char *nt4_server_ip(void);
 // opens, so a re-connect after a drop counts from 1 again.
 uint32_t nt4_connect_attempts(void);
 // Which session is open: 0 while none is, otherwise a number that is different for every session
-// opened since boot (every time the link comes back, to the same server or another). What the
-// Board learned from the Systemcore is stamped with it (network/systemcore_session.h).
+// opened since boot (every time the link comes back, to the same server or another). For stamping
+// what was learned from the server, so it can be told apart from a later session's.
 uint32_t nt4_session_id(void);
 const char *nt4_diagnostics(void);
 // Takes / releases one reference to topic in the subscription set (see
@@ -51,27 +47,21 @@ const char *nt4_diagnostics(void);
 // reference) if topic is invalid or the set is full -- callers that don't
 // size their use against NT4_MAX_SUBSCRIPTIONS's budget should check it.
 bool nt4_subscribe(const char *topic);
-// For a holder that never unsubscribes (the /Canary/ inputs, camera discovery,
-// the ControlWord): the name goes in the permanent subscription, sent once per
-// connection, so page changes never re-send it (nt4/nt4_subscriptions.h).
+// For a holder that never unsubscribes: the name goes in the permanent subscription, sent once per
+// connection, so changes to the others never re-send it (nt4/nt4_subscriptions.h).
 bool nt4_subscribe_permanent(const char *topic);
 void nt4_unsubscribe(const char *topic);
 // Forwards to nt4_topics_drop_unannounced(): forgets a value from an earlier session that this one
 // has not announced. Meaningful once the server's announces after connecting have arrived.
 void nt4_forget_unannounced(const char *name);
 
-// Defers the network flush that nt4_subscribe()/nt4_unsubscribe() would
-// otherwise send on every single call -- each one rebuilds and re-sends
-// the ENTIRE current subscription list, so N calls in a row (e.g.
-// page_manager.cpp switching pages, unsubscribing every widget on the
-// outgoing page then subscribing every widget on the incoming one) costs
-// N full-list sends where one, after all N calls, would do. Calls nest
-// (an inner begin/end pair while already deferred just no-ops until the
-// outermost end()); the one flush happens on the end() call that brings
-// the nesting depth back to zero, only if something was actually added
-// or removed while deferred. See page_manager.cpp's switch_to() for the
-// motivating case -- this was measured (via debug_log_trace_linef()'s
-// main-loop timing) to cost tens of milliseconds per page switch.
+// Defers the network flush that nt4_subscribe()/nt4_unsubscribe() would otherwise send on every
+// single call -- each one rebuilds and re-sends the ENTIRE current subscription list, so N calls in
+// a row (e.g. swapping one set of subscriptions for another) costs N full-list sends where one,
+// after all N calls, would do. Calls nest (an inner begin/end pair while already deferred just
+// no-ops until the outermost end()); the one flush happens on the end() call that brings the
+// nesting depth back to zero, only if something was actually added or removed while deferred.
+// Without this, a page switch in this firmware was measured to cost tens of milliseconds.
 void nt4_subscribe_defer_begin(void);
 void nt4_subscribe_defer_end(void);
 // The read API below (nt4_get_*, nt4_has_value, nt4_value_generation_ref, ...) is the deliberate
@@ -115,9 +105,8 @@ bool nt4_get_string_array_element_ref(nt4_topic_ref_t *ref, const char *name, si
 // "mjpg:" elements.
 
 // Thin forwarder to nt4_topics_has_value(): one name-index probe plus the slot's valid bit --
-// already O(1) by name, so no _ref twin. Its only caller is NT4BooleanBox::has_data()'s readiness
-// query (nt4_widgets/nt4_boolean_box.cpp) -- never from poll(); if something starts asking every
-// poll it should gate on nt4_value_generation_ref() first, and would want the _ref twin then.
+// already O(1) by name, so no _ref twin. For an occasional readiness query; something asking every
+// poll should gate on nt4_value_generation_ref() first, and would want the _ref twin then.
 bool nt4_has_value(const char *name);
 
 // Forwards to nt4_topics_get_updated_ms() -- see that function's doc
@@ -131,7 +120,7 @@ bool nt4_get_updated_ms(const char *name, uint32_t *out_updated_ms);
 // meant to be used.
 bool nt4_get_source_timestamp_us(const char *name, uint64_t *out_us);
 
-// Enumeration, for a caller (e.g. camera/camera_pages.cpp) that needs to discover topics under a
+// Enumeration, for a caller that needs to discover topics under a
 // name prefix rather than fetch one known name: pair nt4_revision() with nt4_name_at() over index
 // 0..nt4_topic_count(), and skip the whole scan while nt4_revision() is unchanged (it moves only
 // when a new topic or type appears -- see nt4_topics_revision(), nt4/nt4_topics.h).
@@ -153,8 +142,7 @@ bool nt4_get_announced_type(const char *name, char *out, size_t out_size);
 
 // A "string[]"-valued topic's element count / one element by index --
 // forwards to nt4_topics_get_string_array_count()/_element() (see
-// nt4/nt4_topics.h). Used by camera/camera_pages.cpp to read WPILib
-// CameraServer's "/CameraPublisher/<name>/streams".
+// nt4/nt4_topics.h).
 bool nt4_get_string_array_count(const char *name, size_t *out_count);
 bool nt4_get_string_array_element(const char *name, size_t index, char *out, size_t out_size);
 

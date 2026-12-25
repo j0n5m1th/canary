@@ -20,6 +20,7 @@
 // widgets use (double/int/raw refs, nt4_is_connected(), ...) so page_manager.cpp
 // and every NT4-bound widget run unmodified.
 
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "canary_nt4/nt4_status_topics.h"
 #include "canary_nt4/nt4_topic_names.h"
 #include "fake_nt4_real_table.h"

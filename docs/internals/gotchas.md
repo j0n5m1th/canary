@@ -64,7 +64,7 @@ a second fixed topic, a topic the widget itself names, or nothing; a new kind do
 it says). `mounted_page::mount()` takes them and records the names that were granted;
 `unmount()` gives back exactly those, before the widget goes. An unbalanced release unsubscribes
 some other holder of the same name. A missing one leaks one of only 23 slots (the comment on
-`NT4_MAX_SUBSCRIPTIONS` has the budget: 12 permanent, 9 for the page on screen, 2 spare).
+`NT4_MAX_SUBSCRIPTIONS` points to the budget in [pages.md](pages.md#subscription-budget)).
 
 The permanent subscriptions go through `nt4_subscribe_permanent()`:
 

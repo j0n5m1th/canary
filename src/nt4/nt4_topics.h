@@ -26,16 +26,11 @@ extern "C" {
 #define NT4_TOPIC_AGE_TRACKING 0
 #endif
 
-// Every topic the board is subscribed to takes a slot: the /Canary/ inputs
-// (ActivePage, AccentColor, RenderOrientation, BootselMode and the board's own
-// /Canary/Devices/<id>/ topics -- page definitions never do, the page loader claims
-// them through nt4_router.h), the ControlWord, every /CameraPublisher/<name>/*
-// topic (about 5 per camera), and the topics of the page on screen
-// (prefix-matched, so a page topic's children count too). Measured on a
-// Systemcore with one Limelight and on a WPILib sim with 156 topics: 17 to 23
-// in use. 128 leaves room for a busy page, several cameras and a robot's
-// /Canary/ neighbors; each slot costs ~256 bytes (NT4_TOPIC_NAME_MAX +
-// NT4_TOPIC_TYPE_MAX + NT4_STRING_VALUE_MAX + bookkeeping). A full table
+// Every subscribed topic takes a slot (prefix matches, so a topic's children count too), except
+// those another module claims through nt4_router.h. Measured in this firmware's use on a Systemcore
+// with one camera and on a WPILib sim with 156 topics: 17 to 23 in use. 128 leaves room for a busy
+// page, several cameras and a robot's neighboring topics; each slot costs ~256 bytes
+// (NT4_TOPIC_NAME_MAX + NT4_TOPIC_TYPE_MAX + NT4_STRING_VALUE_MAX + bookkeeping). A full table
 // drops the announce (X in the diagnostics line) until a reconnect.
 #define NT4_MAX_TOPICS 128
 // 68, not 64: PhotonVision's default camera topic,
@@ -175,7 +170,7 @@ uint32_t nt4_topics_dropped_announces(void);
 // another type). A same-type re-announce (e.g. every reconnect) does NOT
 // bump it, and neither does any value update or an eviction (an unannounce:
 // nothing new can have appeared). A caller that would
-// otherwise re-scan the whole table every poll (camera/camera_pages.cpp)
+// otherwise re-scan the whole table every poll
 // can remember the last revision it acted on and skip the scan while it's
 // unchanged: no topic, and no topic's type, can have appeared since.
 uint32_t nt4_topics_revision(void);
@@ -319,7 +314,7 @@ bool nt4_topics_get_int(const char *name, int64_t *value);
 bool nt4_topics_get_string(const char *name, char *out, size_t out_size);
 
 // Cached lookup for a caller that reads the same topic on every poll
-// (page_manager_poll()'s ActivePage read, bootsel_trigger_poll()). Keep one
+// every main-loop iteration. Keep one
 // zero-initialized nt4_topic_ref_t per topic and pass the same name every
 // time. Once the topic exists, reads through the ref go straight to its
 // slot -- no hashing, no string compare; until it exists, the ref only

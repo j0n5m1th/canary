@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "cstr_copy.h"
 #include "page_keys.h"
 

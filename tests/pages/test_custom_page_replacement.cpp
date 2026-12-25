@@ -18,6 +18,7 @@
 #include "lvgl.h"
 
 #include "board/board_info.h"
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
 #include "nt4/nt4_subscriptions.h"

@@ -18,31 +18,22 @@
 // nt4_publish_bool_stop(), both of which silently no-op if passed it.
 #define NT4_INVALID_PUBUID 0xFFFFFFFFu
 
-// The dynamic publisher pool (bool, double and string): one per publishing widget of the page on
-// screen (PAGE_MAX_WIDGETS), and two for a log save's turn signals (log_store/log_turn.h);
-// page_loader.cpp static_asserts it.
+// The dynamic publisher pool (bool, double and string), for topics only known at run time. Size it
+// for the application's most at once; this firmware static_asserts its own sum against it.
 #define NT4_DYNAMIC_PUBLISHER_MAX 11
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// Declares topic as a boolean-typed publisher this client owns, for a
-// widget whose target topic is only known at runtime (e.g. a custom-page
-// Command Tunable Button's "<basePath>/running" topic -- see
-// nt4_widgets/nt4_command_button.h) rather than a fixed, compile-time one
-// like an application's own (nt4/nt4_publisher_client.h). Up to NT4_DYNAMIC_PUBLISHER_MAX
-// of these can be live at once -- sized to
-// PAGE_MAX_WIDGETS (page.h) since page_manager always deletes the
-// previous page's widgets before constructing the next page's, so at most
-// one page's worth of these is ever needed simultaneously. Returns a
-// pubuid handle for nt4_publish_bool_set()/nt4_publish_bool_stop(), or
-// NT4_INVALID_PUBUID if the pool is full or topic doesn't fit
-// NT4_TOPIC_NAME_MAX. Like every publisher in this file, the actual
-// "publish" wire declaration is a no-op while not connected and is
-// automatically re-sent on every fresh connection for as long as the
-// caller hasn't called nt4_publish_bool_stop() -- a publisher declaration
-// doesn't survive a reconnect any more than a subscription does.
+// Declares topic as a boolean-typed publisher this client owns, for a holder whose target topic is
+// only known at runtime rather than a fixed, compile-time one like an application's own
+// (nt4/nt4_publisher_client.h). Up to NT4_DYNAMIC_PUBLISHER_MAX of these can be live at once.
+// Returns a pubuid handle for nt4_publish_bool_set()/nt4_publish_bool_stop(), or NT4_INVALID_PUBUID
+// if the pool is full or topic doesn't fit NT4_TOPIC_NAME_MAX. Like every publisher in this file,
+// the actual "publish" wire declaration is a no-op while not connected and is automatically re-sent
+// on every fresh connection for as long as the caller hasn't called nt4_publish_bool_stop() -- a
+// publisher declaration doesn't survive a reconnect any more than a subscription does.
 uint32_t nt4_publish_bool_start(const char *topic);
 
 // Sends value on the publisher pubuid (from nt4_publish_bool_start()). Returns
