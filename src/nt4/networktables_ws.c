@@ -287,8 +287,8 @@ static void ws_on_open(void *ctx) {
                          "subscribe frame send failed")) {
     return;  // a fatal send failure closed the connection
   }
-  // The board's own publishers (the debug log, its own active page, its status topics) and every
-  // still-live dynamic one are declared by declare_publishers(): a declaration doesn't survive a
+  // The application's publishers and every still-live dynamic one are declared by
+  // declare_publishers(): a declaration doesn't survive a
   // reconnect any more than a subscription does, but the pool itself (and each widget's own pubuid
   // handle) is untouched by one.
   nt4_publishers_session_opened();

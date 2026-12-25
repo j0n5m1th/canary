@@ -1,6 +1,6 @@
 // The board's own /Canary/Devices/<id>/Status/* topics: the enum of what it publishes about itself,
-// and the two hooks its transport uses -- nt4/nt4_publishers.c declares and publishes them,
-// pages/nt4_status_topics.cpp produces their values. Readers stay in nt4/networktables_ws.h.
+// and the two hooks its transport uses -- canary_nt4/nt4_canary_publishers.c declares and publishes
+// them, pages/nt4_status_topics.cpp produces their values. Readers stay in nt4/networktables_ws.h.
 #pragma once
 
 #include <stddef.h>

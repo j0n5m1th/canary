@@ -49,14 +49,19 @@ glue_add_test(test_tcp_queue SOURCES test_tcp_queue.c ${TCP_QUEUE})
 glue_add_test(test_ws_session
   SOURCES test_ws_session.c ${SRC}/ws_session/ws_session.c ${SRC}/ws_session/ws_session_owed.c ${SRC}/debug_log.c
   LIBS ws_frame_core)
+set(NT4_CANARY ${SRC}/nt4/nt4_publishers.c ${SRC}/canary_nt4/nt4_canary_publishers.c)
+# The NT4 client with no application code linked: what src/nt4 offers an application.
+glue_add_test(test_nt4_publisher_client
+  SOURCES test_nt4_publisher_client.c ${SRC}/nt4/networktables_ws.c ${SRC}/ws_session/ws_session.c ${SRC}/ws_session/ws_session_owed.c ${SRC}/nt4/nt4_publishers.c ${TCP_QUEUE}
+  LIBS nt4_core)
 glue_add_test(test_nt4_ws_lifecycle
-  SOURCES test_nt4_ws_lifecycle.c ${SRC}/nt4/networktables_ws.c ${SRC}/ws_session/ws_session.c ${SRC}/ws_session/ws_session_owed.c ${SRC}/nt4/nt4_publishers.c ${TCP_QUEUE}
+  SOURCES test_nt4_ws_lifecycle.c ${SRC}/nt4/networktables_ws.c ${SRC}/ws_session/ws_session.c ${SRC}/ws_session/ws_session_owed.c ${NT4_CANARY} ${TCP_QUEUE}
   LIBS nt4_core)
 glue_add_test(test_nt4_ws_rx
-  SOURCES test_nt4_ws_rx.c ${SRC}/nt4/networktables_ws.c ${SRC}/ws_session/ws_session.c ${SRC}/ws_session/ws_session_owed.c ${SRC}/nt4/nt4_publishers.c ${TCP_QUEUE}
+  SOURCES test_nt4_ws_rx.c ${SRC}/nt4/networktables_ws.c ${SRC}/ws_session/ws_session.c ${SRC}/ws_session/ws_session_owed.c ${NT4_CANARY} ${TCP_QUEUE}
   LIBS nt4_core)
 glue_add_test(test_nt4_ws_tx
-  SOURCES test_nt4_ws_tx.c ${SRC}/nt4/networktables_ws.c ${SRC}/ws_session/ws_session.c ${SRC}/ws_session/ws_session_owed.c ${SRC}/nt4/nt4_publishers.c ${TCP_QUEUE}
+  SOURCES test_nt4_ws_tx.c ${SRC}/nt4/networktables_ws.c ${SRC}/ws_session/ws_session.c ${SRC}/ws_session/ws_session_owed.c ${NT4_CANARY} ${TCP_QUEUE}
   LIBS nt4_core)
 
 # The Systemcore hub client (src/systemcore_diag/systemcore_diag_client.cpp), its

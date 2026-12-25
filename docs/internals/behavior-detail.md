@@ -731,7 +731,8 @@ while not connected, and `NT4_INVALID_PUBUID` on exhaustion or a too-long topic;
 never free or write a string slot and vice versa. The widgets' use of it (publisher started/stopped
 with the widget, nothing sent while disconnected) is host-tested against the fake; the wire
 declaration and the reconnect re-declare live in `nt4_publishers.c`; its glue test
-(`tests/netglue/test_nt4_ws_tx.c`) drives the fixed and bool/double publishers, not the string pool
+(`tests/netglue/test_nt4_ws_tx.c`) drives Canary's fixed publishers and the bool and double ones, not
+the string pool
 (verify that on hardware against a real server).
 
 <a id="nt4-rx-001"></a>
@@ -775,7 +776,7 @@ table.
 <a id="nt4-rx-004"></a>
 ## NT4-RX-004
 
-`send_string_value()` publishes a string of up to `NT4_STRING_PUBLISH_MAX` (600) bytes, so a
+`nt4_publisher_send_string()` publishes a string of up to `NT4_STRING_PUBLISH_MAX` (600) bytes, so a
 full-length debug line reaches the log topic (it was silently dropped over 210 bytes); the frame is
 built in one buffer (`ws_finish_binary_frame_in_place()`).
 
@@ -1139,7 +1140,7 @@ changes and otherwise every 250 ms; the NT4 client does not host the lock.
 <a id="disp-021"></a>
 ## DISP-021
 
-The lock does not hold NT4 values back: the client (`nt4_publishers.c`) keeps publishing its own topics
+The lock does not hold NT4 values back: the board (`canary_nt4/nt4_canary_publishers.c`) keeps publishing its own topics
 (`Status/*`, the debug-log republish, a lone board's `/Canary/ActivePage`) and declaring publishers whether or
 not the robot is enabled. A widget write cannot come from anywhere but a touch, and the lock drops every
 touch (DISP-024). Every robot-bound request starts behind `robot_contact::may_contact_robot()`

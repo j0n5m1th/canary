@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "canary_nt4/nt4_status_topics.h"
 #include "fake_clock.h"
 #include "fake_lwip.h"
@@ -104,6 +105,9 @@ static inline int first_text_frame_with(const char *needle) {
 }
 
 static inline void arm_client(void) {
+#ifndef NT4_GLUE_WITHOUT_CANARY
+  nt4_canary_publishers_init();
+#endif
   nt4_start(SERVER_IP, SERVER_PORT, CLIENT_NAME);
 }
 

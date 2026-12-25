@@ -9,6 +9,7 @@ set_tests_properties(test_hub_client PROPERTIES LABELS "ALERT-005;SYSDIAG-001;SY
 set_tests_properties(test_hub_phonehome PROPERTIES LABELS "DISP-021")
 set_tests_properties(test_hub_status_requests PROPERTIES LABELS "SYSDIAG-008")
 set_tests_properties(test_log_turn PROPERTIES LABELS "SYSMENU-012")
+set_tests_properties(test_nt4_publisher_client PROPERTIES LABELS "NT4-LAYER-003")
 set_tests_properties(test_nt4_solo PROPERTIES LABELS "NT4-CONN-015")
 set_tests_properties(test_nt4_ws_lifecycle PROPERTIES LABELS "CONN-010;NT4-CONN-002;NT4-CONN-009;NT4-CONN-014")
 set_tests_properties(test_nt4_ws_rx PROPERTIES LABELS "NT4-RX-002;NT4-RX-003")

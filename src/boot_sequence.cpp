@@ -31,6 +31,7 @@
 #include "network/network_candidates.h"
 #include "network/usb_netif.h"
 #include "camera/camera_pages.h"
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "pages/excluded_pages_feed.h"
 #include "pages/page_loader.h"
 #include "pages/page_manager.h"
@@ -128,6 +129,7 @@ void boot_network(uint32_t (*debug_log_clock)(), uint32_t (*lvgl_tick)()) {
   print_netif_addrs("USB netif", canary_usb_netif());
   debug_log_uart_printf("[main] starting NetworkTables websocket client\n");
   boot_trace_mark("dhcp/dns servers ready");
+  nt4_canary_publishers_init();  // before nt4_start(), in apply_network_candidate()
   apply_network_candidate(0);
   boot_trace_mark("network candidate 0 applied");
 }

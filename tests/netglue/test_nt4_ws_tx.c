@@ -6,6 +6,7 @@
 // is bounded below the buffer), so the only reachable ERR_VAL is a subscribe payload over
 // NT4_SUBSCRIBE_PAYLOAD_MAX, tested below. The dynamic-publisher pool-full case is not here.
 
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "nt4_glue_fixture.h"
 
 #include "nt4/nt4_publish.h"

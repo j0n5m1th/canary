@@ -31,7 +31,7 @@ extern "C" {
 // widget whose target topic is only known at runtime (e.g. a custom-page
 // Command Tunable Button's "<basePath>/running" topic -- see
 // nt4_widgets/nt4_command_button.h) rather than a fixed, compile-time one
-// like NT4_ACTIVE_PAGE_TOPIC (canary_nt4/nt4_topic_names.h). Up to NT4_DYNAMIC_PUBLISHER_MAX
+// like an application's own (nt4/nt4_publisher_client.h). Up to NT4_DYNAMIC_PUBLISHER_MAX
 // of these can be live at once -- sized to
 // PAGE_MAX_WIDGETS (page.h) since page_manager always deletes the
 // previous page's widgets before constructing the next page's, so at most
@@ -58,15 +58,6 @@ bool nt4_publish_bool_set(uint32_t pubuid, bool value);
 // a freed pubuid integer could get silently reassigned to an unrelated
 // topic while the server still associates the old topic name with it.
 void nt4_publish_bool_stop(uint32_t pubuid);
-
-// Asks the server, once a session, to announce every Board's topics under /Canary/Devices/ without
-// their values (canary_nt4/nt4_peers.h reads the names). False while it could not be asked: not
-// connected, or the send did not fit; ask again.
-bool nt4_watch_devices(void);
-
-// A lone Board's plain topics (canary_nt4/nt4_solo.h): /Canary/Status/* beside its own, and
-// /Canary/ActivePage for its swipes. Off again withdraws them. A new session starts with them off.
-void nt4_set_plain_topics(bool on);
 
 // String twin of nt4_publish_bool_start/_set/_stop, sharing the same bounded
 // pool (NT4_DYNAMIC_PUBLISHER_MAX slots and pubuid range) with it. Declares
@@ -112,11 +103,8 @@ void nt4_publish_double_stop(uint32_t pubuid);
 // Deliberately no int twin of the three publishers above: the pool's only holders are widget
 // write-backs, and the widget kinds that write speak exactly these types -- command buttons and
 // toggle switches write bool, the number slider writes double, a Selectable writes its selected
-// string -- while everything the board itself publishes is string or string[]
-// (nt4_status_topic_value in canary_nt4/nt4_status_topics.h). No widget kind or status topic writes
-// an
-// int64 value, so the pool has no int type; add start/set/stop twins on the same pattern the
-// day one needs to.
+// string. No widget kind writes an int64 value, so the pool has no int type; add start/set/stop
+// twins on the same pattern the day one needs to.
 
 #ifdef __cplusplus
 }

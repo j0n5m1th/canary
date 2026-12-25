@@ -184,10 +184,11 @@ TCP API, with no external WebSocket library. Everything except the socket layer 
 host-tested, and the socket layer runs against a fake lwIP in `tests/netglue/`.
 
 - `networktables_ws.{h,c}`: the lwIP transport and connect/retry state machine, SRAM-resident.
-- `nt4_publishers.{h,c}`: the publishing half, in flash: the board's own publishers (debug log,
-  its `Status/*` topics, a lone board's plain topics), the pool behind `nt4_publish_*_start()`, and when a declaration
-  or value may go out (connection open, clock synced). It reaches the transport only through the few
-  `nt4_transport_*()` functions in its header.
+- `nt4_publishers.{h,c}`: the publishing half, in flash: the pool behind `nt4_publish_*_start()`, and
+  when a declaration or value may go out (connection open, send queue has room). An application
+  publishes its own topics through one registered client (`nt4_publisher_client.h`: callbacks for a
+  session opening and closing, declarations, polls and log lines). It reaches the transport only
+  through the few `nt4_transport_*()` functions in its header.
 - `nt4_msgpack`, `nt4_handshake`: MessagePack and the NT4 side of the HTTP upgrade (the request and
   the response check).
 - `src/ws_session/`, shared with the Hub client
@@ -209,6 +210,8 @@ host-tested, and the socket layer runs against a fake lwIP in `tests/netglue/`.
 What is specific to this product sits beside it in `src/canary_nt4/`, which includes `src/nt4/` and
 is not included by it (NT4-LAYER-001):
 
+- `nt4_canary_publishers`: the board's publisher client: the debug log, its `Status/*` topics, a lone
+  board's plain topics and the watch for other boards.
 - `nt4_solo`: whether this is the only board on the server, which decides whether the plain
   `/Canary/Status/*` topics and `/Canary/ActivePage` are served too.
 - `nt4_peers`: whether another board's topic is announced (by name only, from

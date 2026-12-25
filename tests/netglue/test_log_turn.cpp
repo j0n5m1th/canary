@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "identity/device_identity.h"
 #include "log_store/log_turn.h"
 #include "unity.h"
