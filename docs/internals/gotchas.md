@@ -39,7 +39,8 @@ time base makes the ordering mean anything.
 
 Several boards share one NT4 server, so boards writing the same topic overwrite each other. What a
 board publishes about itself goes under `device_topic()` (`src/identity/device_identity.h`). The
-plain `/Canary/Status/*` and a swipe's `/Canary/ActivePage` go out only while `src/nt4/nt4_solo.c`
+plain `/Canary/Status/*` and a swipe's `/Canary/ActivePage` go out only while
+`src/canary_nt4/nt4_solo.c`
 says no other board is there; `nt4_set_plain_topics()` is the one switch, and every new session
 starts with it off. A new input gets both a common name and a board's own, and the board's own
 overrides.

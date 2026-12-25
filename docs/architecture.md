@@ -204,15 +204,20 @@ host-tested, and the socket layer runs against a fake lwIP in `tests/netglue/`.
 - `nt4_announce` and `nt4_binary_frame`: the JSON topic announcements and the value frames.
 - `nt4_topics`: the topic table (known topics and latest values, hash lookup, `nt4_topic_ref_t`).
 - `nt4_subscriptions`: the refcounted set of topic names. `nt4_clock_sync`: the clock offset.
+- `nt4_router`: lets the page loader claim the page definition topics.
+
+What is specific to this product sits beside it in `src/canary_nt4/`, which includes `src/nt4/` and
+is not included by it (NT4-LAYER-001):
+
 - `nt4_solo`: whether this is the only board on the server, which decides whether the plain
   `/Canary/Status/*` topics and `/Canary/ActivePage` are served too.
 - `nt4_peers`: whether another board's topic is announced (by name only, from
   `nt4_watch_devices()`), shared by `nt4_solo` and `log_store/log_turn`. `device_setting.h` is the
   override rule: a board's own non-empty value beats the common one.
-- `nt4_router`: lets the page loader claim the page definition topics. `nt4_status_topics.h`: the
-  board's own `Status/{Info,CurrentPage,PageKeys,Pages}` topics and the two hooks its transport
-  uses; the values are produced by `src/pages/nt4_status_topics.cpp`, which lives with the pages
-  because it reads their state.
+- `nt4_topic_names.h`: the `/Canary/` topic names. `nt4_status_topics.h`: the board's own
+  `Status/{Info,CurrentPage,PageKeys,Pages}` topics and the two hooks the publishers use; the values
+  are produced by `src/pages/nt4_status_topics.cpp`, which lives with the pages because it reads
+  their state.
 
 Rules that shape the code:
 
@@ -675,6 +680,7 @@ them; anything with a single owning module gets a directory.
 | `src/input/` | `gesture_router`: where a gesture goes; `hold_decision`: may a hold open the System menu; `robot_contact_touch`: touch off and the border while the Robot-contact lock holds |
 | `src/log_store/` | Saved logs: layout, fetch (`log_fetch`, `log_fetch_session.h`), turns between boards (`log_turn`), what starts one on its own (`log_triggers`: the after-match save and the development topics), flash and SD stores, FAT export view, export mode |
 | `src/network/` | Network candidates and the rotation through them, the USB link, and the shared HTTP and TCP helpers (listed under the table) |
+| `src/canary_nt4/` | This product's use of NT4: topic names, per-board settings, the lone-board rule, status topic ids |
 | `src/nt4/` | NT4 client (see [NT4 client](#nt4-client)) |
 | `src/ws_session/` | WebSocket frames and the per-connection session shared by the NT4 and hub clients |
 | `src/nt4_widgets/` | NT4-bound widget wrappers, `NT4BoundTopic`, numeric lookup |

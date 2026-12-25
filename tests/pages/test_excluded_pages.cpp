@@ -11,12 +11,12 @@
 #include <string>
 #include <vector>
 
+#include "canary_nt4/nt4_status_topics.h"
 #include "lvgl.h"
 
 #include "board/board_info.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_subscriptions.h"
 #include "nt4/nt4_topics.h"
 #include "pages/excluded_pages_feed.h"

@@ -7,13 +7,13 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "canary_nt4/nt4_status_topics.h"
 #include "fake_clock.h"
 #include "fake_lwip.h"
 #include "debug_log.h"
 #include "fake_tusb.h"
 #include "lwip/tcp.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_clock_sync.h"
 #include "nt4/nt4_handshake.h"
 #include "nt4/nt4_subscriptions.h"

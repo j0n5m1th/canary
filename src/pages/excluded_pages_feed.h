@@ -1,7 +1,8 @@
 #pragma once
 
 // The built-in pages the Robot program does not want shown: the string[] on /Canary/ExcludedPages
-// (nt4/nt4_topic_names.h), turned into the Swipe tiers' exclusion mask and handed to the page
+// (canary_nt4/nt4_topic_names.h), turned into the Swipe tiers' exclusion mask and handed to the
+// page
 // manager when it changes. One list for every Board on the server: unlike the other settings, a
 // Board has none of its own. Names that are not a built-in page's, and hidden pages' (diagnostics,
 // Connecting, SafeAreaCalib), are ignored; no value, or one that is not a string[], excludes none.

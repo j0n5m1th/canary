@@ -13,6 +13,8 @@
 #include <string.h>
 #include <stdbool.h>
 
+#include "canary_nt4/nt4_status_topics.h"
+#include "canary_nt4/nt4_topic_names.h"
 #include "pico/stdlib.h"
 
 #include "lwip/err.h"
@@ -21,7 +23,6 @@
 #include "debug_log.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_clock_sync.h"
 #include "nt4/nt4_msgpack.h"
 #include "nt4/nt4_publish.h"
@@ -33,7 +34,7 @@
 
 // Everything the board publishes on its own account is under its own /Canary/Devices/<id>/
 // (identity/device_identity.h), so several boards on one robot never write the same topic. A lone
-// board (nt4/nt4_solo.h) also serves the plain names a one-board robot program uses:
+// board (canary_nt4/nt4_solo.h) also serves the plain names a one-board robot program uses:
 // /Canary/Status/* and /Canary/ActivePage.
 // The debug log is published so debug_log_line() messages are visible from any NT4 client without
 // serial access. The server keeps only the latest value; watch it live.
@@ -49,7 +50,7 @@
 // NT4_DYNAMIC_PUBLISHER_MAX; still < 128 for the positive-fixint encoding.
 #define NT4_DYNAMIC_PUBLISHER_PUBUID_BASE (NT4_PLAIN_PUBUID_BASE + NT4_PLAIN_COUNT)
 
-// The NT4_STATUS_* topics (nt4/nt4_status_topics.h), in nt4_status_topic_t order.
+// The NT4_STATUS_* topics (canary_nt4/nt4_status_topics.h), in nt4_status_topic_t order.
 static const device_topic_t kStatusTopics[NT4_STATUS_TOPIC_COUNT] = {
     DEVICE_TOPIC_STATUS_INFO, DEVICE_TOPIC_STATUS_CURRENT_PAGE, DEVICE_TOPIC_STATUS_PAGE_KEYS,
     DEVICE_TOPIC_STATUS_PAGES};

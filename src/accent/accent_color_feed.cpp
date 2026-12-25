@@ -1,7 +1,7 @@
 #include "accent/accent_color_feed.h"
 
 #include "accent/accent_color_apply.h"
-#include "nt4/device_setting.h"
+#include "canary_nt4/device_setting.h"
 #include "nt4/networktables_ws.h"
 #include "widgets/accent_color.h"
 

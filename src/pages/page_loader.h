@@ -37,8 +37,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "canary_nt4/nt4_topic_names.h"
 #include "nt4/nt4_router.h"
-#include "nt4/nt4_topic_names.h"
 #include "pages/page.h"
 #include "pages/page_def_json.h"
 

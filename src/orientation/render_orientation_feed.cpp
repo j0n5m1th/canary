@@ -1,8 +1,8 @@
 #include "orientation/render_orientation_feed.h"
 
 #include "board/board.h"
+#include "canary_nt4/device_setting.h"
 #include "drivers/common/render_orientation.h"
-#include "nt4/device_setting.h"
 #include "nt4/networktables_ws.h"
 
 namespace {

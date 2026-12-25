@@ -5,6 +5,7 @@
 // fake_nt4_topic_table.cpp, so the test reads back what was registered and when
 // the page on screen was rebuilt.
 
+#include "canary_nt4/nt4_status_topics.h"
 #include "pages/page_loader.h"
 
 #include <cstdio>
@@ -14,7 +15,6 @@
 #include "nt4/networktables_ws.h"
 #include "pages/page_registry.h"
 #include "pages/swipe_tiers.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
 #include "radio/radio_client.h"
 #include "systemcore_diag/systemcore_diag_client.h"

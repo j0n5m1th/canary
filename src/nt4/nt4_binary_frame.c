@@ -3,10 +3,10 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "canary_nt4/nt4_topic_names.h"
 #include "debug_log.h"
 #include "nt4_msgpack.h"
 #include "nt4_router.h"
-#include "nt4_topic_names.h"
 #include "nt4_topics.h"
 
 // True if topic id's string[] is kept whole (within the NT4_OPTION_LIST_* limits) instead of

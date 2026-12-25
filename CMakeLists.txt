@@ -350,8 +350,8 @@ set(CANARY_COMMON_SOURCES
     src/orientation/render_orientation_feed.cpp
     src/nt4/networktables_ws.c
     src/nt4/nt4_publishers.c
-    src/nt4/nt4_solo.c
-    src/nt4/nt4_peers.c
+    src/canary_nt4/nt4_solo.c
+    src/canary_nt4/nt4_peers.c
     src/nt4/nt4_msgpack.c
     src/ws_session/ws_frame.c
     src/ws_session/ws_session.c

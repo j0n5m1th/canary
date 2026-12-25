@@ -4,12 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "nt4/nt4_topic_names.h"          // the /Canary/ topic names
 #include "nt4/nt4_topics.h"               // nt4_topic_ref_t
 #include "nt4/nt4_transport_lifecycle.h"  // nt4_state_t
 
 // The publish surface (the publish limits and the dynamic publishers) lives in
-// nt4/nt4_publish.h; the board's own topics (nt4_status_topic_t) in nt4/nt4_status_topics.h.
+// nt4/nt4_publish.h; the board's own topics (nt4_status_topic_t) in canary_nt4/nt4_status_topics.h.
 
 #ifdef __cplusplus
 extern "C" {
@@ -19,7 +18,7 @@ void nt4_start(const char *server_ip, uint16_t port, const char *client_name);
 void nt4_poll(void);
 
 // Writes `key` to the common /Canary/ActivePage, and mirrors it locally, while this is the lone
-// board (nt4/nt4_solo.h); otherwise does nothing. Called only by pages/page_request.cpp.
+// board (canary_nt4/nt4_solo.h); otherwise does nothing. Called only by pages/page_request.cpp.
 void nt4_set_active_page(const char *key);
 
 const char *nt4_status(void);

@@ -170,6 +170,12 @@ Firmware version and other device state live on the hidden `diagnostics` page.
 | NT4-ROUTE-001 | A module can take topics away from the table | A registered router (`nt4_router.h`) classifies every announced name: a claimed topic (the page loader's `/Canary/Pages/<key>`) never takes a table slot. [more](behavior-detail.md#nt4-route-001) | `test_router` |
 | NT4-RX-004 | Long published strings are not dropped | `send_string_value()` publishes a string of up to `NT4_STRING_PUBLISH_MAX` (600) bytes, so a full-length debug line reaches the log topic (it was silently dropped over 210 bytes). [more](behavior-detail.md#nt4-rx-004) | `test_ws_frame` (in-place frame); manual (a full-length string through `send_string_value()` has no glue test) |
 
+## 5b. NT4 layering
+
+| ID | Behavior | Spec | Tests |
+|----|----------|------|-------|
+| NT4-LAYER-001 | The WebSocket and NT4 client is general | Nothing under `src/ws_session/` or `src/nt4/` includes a `canary_nt4/` or `identity/` header or spells a `/Canary` topic, apart from the files the check still lists as not yet separated. | review: a Python check (`tests/scripts/`, the module boundary file), run by `run-tests.py` and CI; the link checker scans only C/C++ tests |
+
 ## 6. Custom pages (robot-published, `/Canary/Pages/<key>`)
 
 One NT4 string topic per page, its value the page's JSON definition (section 6a).

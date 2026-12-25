@@ -5,6 +5,7 @@
 // doesn't need a socket -- MessagePack decoding, the HTTP upgrade handshake, JSON control-message
 // parsing, and the topic table -- lives in the platform-independent modules under src/nt4/ and
 // is unit-tested on the host; see tests/.
+#include "canary_nt4/nt4_status_topics.h"
 #include "lwip_tcp_close.h"
 #include "nt4/networktables_ws.h"
 
@@ -27,7 +28,6 @@
 #include "network/tcp_queue.h"
 #include "nt4/nt4_announce.h"
 #include "nt4/nt4_binary_frame.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_clock_sync.h"
 #include "nt4/nt4_handshake.h"
 #include "nt4/nt4_msgpack.h"

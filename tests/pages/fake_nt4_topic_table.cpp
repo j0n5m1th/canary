@@ -9,8 +9,8 @@
 // (subscribe/unsubscribe are counted no-ops, see bench_subscribe_count()
 // below) and page_manager, which needs a live LVGL context.
 
+#include "canary_nt4/nt4_status_topics.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
 
 #include <stdio.h>

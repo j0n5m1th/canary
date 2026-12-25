@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "canary_nt4/nt4_topic_names.h"
 #include "debug_log.h"
 #include "nt4/networktables_ws.h"
 #include "page_keys.h"

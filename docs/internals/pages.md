@@ -139,7 +139,8 @@ swipe over both until what they ask for changes. Below, "the request" is that re
   the next poll; only a later one moves the page. A robot that names `diagnostics` itself gets an ordinary page, not a held one;
   `page_manager_diagnostics_open()` is the one query for "is the diagnostics page up".
 
-A lone board also serves `/Canary/ActivePage` (`src/nt4/nt4_solo.c`), initialized to `""`, but only if
+A lone board also serves `/Canary/ActivePage` (`src/canary_nt4/nt4_solo.c`), initialized to `""`,
+but only if
 the topic has no value yet, so a controlling app's selection is never overwritten. A switch's
 unsubscribe-old and subscribe-new steps are batched into one subscription update with
 `nt4_subscribe_defer_begin()` and `_end()` in `switch_to()`.

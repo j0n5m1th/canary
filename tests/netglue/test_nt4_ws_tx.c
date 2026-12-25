@@ -177,7 +177,7 @@ static void test_a_full_page_of_publishers_still_leaves_room_for_the_save_signal
   (void)start_bool("/Test/Saving");
 }
 
-// ---- a lone Board's plain topics (nt4/nt4_solo.h) ---------------------------------------------
+// ---- a lone Board's plain topics (canary_nt4/nt4_solo.h) ----------------------------------------
 
 static void test_a_board_publishes_no_common_topic_until_told_it_is_alone(void) {
   (void)open_quiet();

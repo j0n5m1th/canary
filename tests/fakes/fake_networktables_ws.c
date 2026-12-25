@@ -10,9 +10,10 @@
 // delivers any values is itself a real, intended state, not a test
 // artifact.
 
+#include "canary_nt4/nt4_status_topics.h"
+#include "canary_nt4/nt4_topic_names.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
 
 #include <string.h>

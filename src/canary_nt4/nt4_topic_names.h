@@ -8,7 +8,7 @@
 
 // The NT4 topic a controlling app writes to select which page every Board shows; a Board's own
 // (identity/device_identity.h) overrides it (pages/page_request.h). Only a lone Board writes it,
-// on a swipe (nt4/nt4_solo.h).
+// on a swipe (canary_nt4/nt4_solo.h).
 #define NT4_ACTIVE_PAGE_TOPIC "/Canary/ActivePage"
 
 // The custom page definitions every Board loads, one topic each (pages/page_loader.h).

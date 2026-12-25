@@ -22,11 +22,16 @@ fail on anything outside the allowlist.
 3. No src/ file may "#include \"../...\": every target gets src/ on its include
    path, so the two documented forms (bare kernel, module-qualified) always
    reach -- a ../ walk just hides which module a header came from.
+4. The WebSocket and NT4 implementation (src/ws_session, src/nt4) is general: it knows nothing of
+   this product. What does lives in src/canary_nt4 and src/identity, which include it, never the
+   reverse (NT4-LAYER-001).
 """
 
 import re
 import unittest
 from pathlib import Path
+
+import test_comment_references as refs  # the comment-aware C/C++ scanner
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_ROOT = REPO_ROOT / "src"
@@ -35,6 +40,7 @@ QUOTED_INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
 
 CLIENT_MODULES = (
     "nt4",
+    "canary_nt4",
     "alerts",
     "systemcore_diag",
     "systemcore_status",
@@ -61,6 +67,35 @@ DRIVERS_DIR = "src/drivers/"
 DRIVERS_ALLOWED_SEGMENTS = ("drivers", "boards")
 
 
+GENERIC_MODULES = ("ws_session", "nt4")
+PRODUCT_INCLUDE = re.compile(r'^\s*#\s*include\s+["<](?:canary_nt4|identity)/', re.MULTILINE)
+PRODUCT_TOPIC = re.compile(r"/canary", re.IGNORECASE)
+GENERIC_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".inc", ".def"}
+
+# Generic files that still know the product, until the refactor that separates them is finished. The
+# test fails both for a new offender and for one listed here that no longer is, so this only shrinks.
+NOT_YET_GENERIC = frozenset(
+    {
+        "src/nt4/networktables_ws.c",
+        "src/nt4/nt4_binary_frame.c",
+        "src/nt4/nt4_publishers.c",
+    }
+)
+
+
+def rel(path):
+    return path.relative_to(REPO_ROOT).as_posix()
+
+
+def knows_the_product(path):
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if PRODUCT_INCLUDE.search(text):
+        return True
+    # Outside comments only: the scanner knows a "//" inside a string is not one.
+    in_comments = sum(len(PRODUCT_TOPIC.findall(comment)) for _, comment in refs.c_comments(text))
+    return len(PRODUCT_TOPIC.findall(text)) > in_comments
+
+
 def quoted_includes(path):
     return QUOTED_INCLUDE.findall(path.read_text(errors="ignore"))
 
@@ -75,13 +110,13 @@ class ModuleBoundaryTest(unittest.TestCase):
         offenders = []
         for module in CLIENT_MODULES:
             for path in sources(SRC_ROOT / module):
-                rel = str(path.relative_to(REPO_ROOT)).replace("\\", "/")
+                name = rel(path)
                 for inc in quoted_includes(path):
                     if not inc.startswith(FORBIDDEN_FOR_CLIENTS):
                         continue
-                    if (rel, inc) in CLIENT_UI_ALLOWLIST:
+                    if (name, inc) in CLIENT_UI_ALLOWLIST:
                         continue
-                    offenders.append(f"{rel} -> {inc}")
+                    offenders.append(f"{name} -> {inc}")
         self.assertEqual(
             offenders,
             [],
@@ -90,11 +125,28 @@ class ModuleBoundaryTest(unittest.TestCase):
             "CLIENT_UI_ALLOWLIST here; found: " + ", ".join(offenders),
         )
 
+    # BEHAVIOR: NT4-LAYER-001
+    def test_generic_nt4_code_knows_nothing_of_the_product(self):
+        offenders = set()
+        for module in GENERIC_MODULES:
+            for path in sorted((SRC_ROOT / module).rglob("*")):
+                if path.suffix in GENERIC_SUFFIXES and knows_the_product(path):
+                    offenders.add(rel(path))
+        self.assertEqual(
+            sorted(offenders - NOT_YET_GENERIC),
+            [],
+            "src/ws_session and src/nt4 may not include canary_nt4/ or identity/ headers or spell a "
+            "/Canary topic; put that code in src/canary_nt4",
+        )
+        self.assertEqual(
+            sorted(NOT_YET_GENERIC - offenders), [], "these are general now: take them out of NOT_YET_GENERIC"
+        )
+
     def test_drivers_stay_below_the_modules(self):
         module_dirs = {p.name for p in SRC_ROOT.iterdir() if p.is_dir()}
         offenders = []
         for path in sources(SRC_ROOT / "drivers"):
-            rel = str(path.relative_to(REPO_ROOT)).replace("\\", "/")
+            name = rel(path)
             for inc in quoted_includes(path):
                 if "/" not in inc:
                     continue  # same-directory or shared-kernel include
@@ -103,7 +155,7 @@ class ModuleBoundaryTest(unittest.TestCase):
                     continue  # SDK or vendor include: hardware/, pico/ style
                 if head in DRIVERS_ALLOWED_SEGMENTS:
                     continue
-                offenders.append(f"{rel} -> {inc}")
+                offenders.append(f"{name} -> {inc}")
         self.assertEqual(
             offenders,
             [],
@@ -114,10 +166,10 @@ class ModuleBoundaryTest(unittest.TestCase):
     def test_src_never_walks_up_with_dotdot_includes(self):
         offenders = []
         for path in sources(SRC_ROOT):
-            rel = str(path.relative_to(REPO_ROOT)).replace("\\", "/")
+            name = rel(path)
             for inc in quoted_includes(path):
                 if inc.startswith("../"):
-                    offenders.append(f"{rel} -> {inc}")
+                    offenders.append(f"{name} -> {inc}")
         self.assertEqual(
             offenders,
             [],

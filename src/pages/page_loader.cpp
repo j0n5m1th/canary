@@ -4,10 +4,10 @@
 #include <cstdio>
 #include <cstring>
 
+#include "canary_nt4/nt4_status_topics.h"
 #include "debug_log.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
 #include "pages/page_def_json.h"
 #include "pages/page_manager.h"

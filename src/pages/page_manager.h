@@ -2,8 +2,8 @@
 
 #include <cstddef>
 
+#include "canary_nt4/nt4_topic_names.h"
 #include "lvgl.h"
-#include "nt4/nt4_topic_names.h"
 #include "drivers/common/display_pixel_shift.h"
 #include "pages/page.h"
 #include "page_keys.h"

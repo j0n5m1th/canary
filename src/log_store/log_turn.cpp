@@ -2,9 +2,9 @@
 
 #include <cstring>
 
+#include "canary_nt4/nt4_peers.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_peers.h"
 #include "nt4/nt4_publish.h"
 
 namespace log_turn {
