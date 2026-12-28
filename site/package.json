@@ -32,7 +32,7 @@
     "esbuild": "^0.28.2",
     "pagefind": "^1.6.0",
     "svelte": "5.61.1",
-    "svelte-check": "^4.8.1",
+    "svelte-check": "^4.8.2",
     "typescript": "^5.9.0"
   }
 }
