@@ -83,6 +83,10 @@ static nt4_pub_result_t publish_outcome(err_t err, const char *what) {
 // acknowledge it before sending values: simple servers accept a publisher's binary value frames
 // immediately.
 nt4_pub_result_t nt4_publisher_declare(const char *topic, uint32_t pubuid, const char *type) {
+  if (!nt4_topic_name_is_safe(topic) || !nt4_topic_name_is_safe(type)) {
+    debug_log_uart_printf("[NT4] publish refused: unsafe name or type\n");
+    return NT4_PUB_FAILED;
+  }
   char payload[192];
   const int written =
       snprintf(payload, sizeof(payload),
@@ -390,6 +394,11 @@ void nt4_publisher_wake(void) {
 bool nt4_subscribe_names(uint32_t subuid, const char *const *prefixes, size_t count) {
   if (!nt4_transport_open()) {
     return false;
+  }
+  for (size_t i = 0; i < count; ++i) {
+    if (!nt4_topic_name_is_safe(prefixes[i])) {
+      return false;
+    }
   }
   char payload[160];
   const size_t len = nt4_subscribe_payload_build(

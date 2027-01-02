@@ -45,7 +45,9 @@ void nt4_publisher_owe(void);
 // The client has a value to send: poll() is called on the next pass.
 void nt4_publisher_wake(void);
 
-// Declares `name` as published under `pubuid` with the NT4 type name `type`. For declare().
+// Declares `name` as published under `pubuid` with the NT4 type name `type`. For declare(). Fails,
+// sending nothing, if either is empty or has a quote, backslash or control byte, or if the message
+// would not fit.
 nt4_pub_result_t nt4_publisher_declare(const char *name, uint32_t pubuid, const char *type);
 // Withdraws `pubuid`. For declare().
 nt4_pub_result_t nt4_publisher_undeclare(uint32_t pubuid);
@@ -64,8 +66,8 @@ nt4_record_result_t nt4_publisher_send(uint32_t pubuid, nt4_value_writer_t write
 bool nt4_publisher_send_string(uint32_t pubuid, const char *value);
 
 // Asks the server to announce every topic under `prefixes`, without values, as subscription
-// `subuid` (one the subscription set does not use). False while it could not be asked: not
-// connected, or the send did not fit.
+// `subuid` (one the subscription set does not use). False if it was not asked: not connected, the
+// send did not fit, or a prefix is one nt4_publisher_declare() would refuse as a name.
 bool nt4_subscribe_names(uint32_t subuid, const char *const *prefixes, size_t count);
 
 #ifdef __cplusplus

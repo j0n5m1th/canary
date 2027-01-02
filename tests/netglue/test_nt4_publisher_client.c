@@ -127,6 +127,20 @@ static void test_names_are_watched_under_the_prefixes_given(void) {
   TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"topicsonly\":true"));
 }
 
+// These go into a JSON message as they are, so what would break it is refused, not sent.
+static void test_a_name_type_or_prefix_that_would_break_the_message_is_not_sent(void) {
+  (void)open_connection();
+  settle();
+  wire_reset();
+  TEST_ASSERT_EQUAL_INT(NT4_PUB_FAILED, nt4_publisher_declare("/app/a\"b", APP_PUBUID, "string"));
+  TEST_ASSERT_EQUAL_INT(NT4_PUB_FAILED, nt4_publisher_declare("/app/a", APP_PUBUID, "str\\ing"));
+  TEST_ASSERT_EQUAL_INT(NT4_PUB_FAILED, nt4_publisher_declare("", APP_PUBUID, "string"));
+  static const char *const kPrefixes[] = {"/app/peers/", "/app/a\nb/"};
+  TEST_ASSERT_FALSE(nt4_subscribe_names(3, kPrefixes, 2));
+  parse_wire();
+  TEST_ASSERT_EQUAL_INT(0, count_frames_with_opcode(0x1));
+}
+
 // A client still trying to declare holds back nothing of the pool's: each publisher needs only its
 // own
 // declaration.
@@ -159,6 +173,7 @@ int main(void) {
   RUN_TEST(test_the_client_is_polled_until_it_has_nothing_more_to_send);
   RUN_TEST(test_a_log_line_goes_to_the_client_and_a_close_is_reported);
   RUN_TEST(test_names_are_watched_under_the_prefixes_given);
+  RUN_TEST(test_a_name_type_or_prefix_that_would_break_the_message_is_not_sent);
   RUN_TEST(test_a_widget_writes_while_the_client_cannot_declare);
   RUN_TEST(test_without_a_client_only_the_widgets_publishers_go_out);
   return UNITY_END();
