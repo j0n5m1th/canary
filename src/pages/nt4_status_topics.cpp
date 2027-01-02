@@ -1,7 +1,7 @@
-// The values of the /Canary/Devices/<id>/Status/* topics (nt4/nt4_status_topics.h's
+// The values of the /Canary/Devices/<id>/Status/* topics (canary_nt4/nt4_status_topics.h's
 // nt4_status_topic_t), produced on demand when the publish path asks, so no copy of any of them is
-// kept. Lives in pages/ because they read page state; the enum and hook declarations stay in nt4/ as
-// the protocol-side contract.
+// kept. Lives in pages/ because they read page state; the enum and hook declarations are in
+// canary_nt4/nt4_status_topics.h.
 // Flash-resident (not in ld/default_text_excludes.incl): it runs only when one of
 // them changes and once per connection.
 
@@ -9,9 +9,9 @@
 #include <cstring>
 
 #include "board/board_info.h"
+#include "canary_nt4/nt4_status_topics.h"
 #include "firmware_version.h"
 #include "identity/device_identity.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_msgpack.h"
 #include "nt4/nt4_publish.h"
 #include "pages/page_def_json.h"

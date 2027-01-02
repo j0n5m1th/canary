@@ -27,7 +27,6 @@
 #include "network/tcp_queue.h"
 #include "nt4/nt4_announce.h"
 #include "nt4/nt4_binary_frame.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_clock_sync.h"
 #include "nt4/nt4_handshake.h"
 #include "nt4/nt4_msgpack.h"
@@ -280,15 +279,15 @@ static void ws_on_open(void *ctx) {
   ++s_session_count;
 
   // A fresh connection holds none of the previous one's subscriptions: send both classes (the
-  // permanent names and the page's, nt4/nt4_subscriptions.h). A flooded server can back up the TX path
-  // before even this first subscribe: ERR_MEM leaves it owed, as for every later one.
+  // permanent names and the rest, nt4/nt4_subscriptions.h). A flooded server can back up the TX
+  // path before even this first subscribe: ERR_MEM leaves it owed, as for every later one.
   nt4_subscriptions_mark_all_dirty();
   if (!ws_session_settle(&s_ws, NT4_OWED_SUBSCRIBE, flush_subscription_classes(), time_us_32(),
                          "subscribe frame send failed")) {
     return;  // a fatal send failure closed the connection
   }
-  // The board's own publishers (the debug log, its own active page, its status topics) and every
-  // still-live dynamic one are declared by declare_publishers(): a declaration doesn't survive a
+  // The application's publishers and every still-live dynamic one are declared by
+  // declare_publishers(): a declaration doesn't survive a
   // reconnect any more than a subscription does, but the pool itself (and each widget's own pubuid
   // handle) is untouched by one.
   nt4_publishers_session_opened();
@@ -574,7 +573,7 @@ void nt4_start(const char *server_ip, uint16_t port, const char *client_name) {
   strncpy(s_server_ip, server_ip, sizeof(s_server_ip) - 1);
   s_server_ip[sizeof(s_server_ip) - 1] = '\0';
   s_server_port = port;
-  strncpy(s_client_name, client_name ? client_name : "canary", sizeof(s_client_name) - 1);
+  strncpy(s_client_name, client_name ? client_name : "nt4", sizeof(s_client_name) - 1);
   s_client_name[sizeof(s_client_name) - 1] = '\0';
 
   // The frame counters (diagnostics F/T/B/R) outlive a re-arm, as they always have.
@@ -754,10 +753,10 @@ bool nt4_get_string_array_element(const char *name, size_t index, char *out, siz
 }
 
 void nt4_poll(void) {
-  // One clock read for this whole call's steady-state checks (active-page init, diagnostics and
+  // One clock read for this whole call's steady-state checks (the publishers, diagnostics and
   // clock-sync timers) rather than one each: nt4_poll() runs every main-loop iteration, and each separate
   // get_absolute_time() + 64-bit diff was measurable there (see
-  // CANARY_LOOP_PROFILE in diagnostics/loop_profile.h). Microsecond-level staleness
+  // CANARY_LOOP_PROFILE). Microsecond-level staleness
   // within one call is irrelevant to all of them.
   const absolute_time_t now = get_absolute_time();
   // The session's upgrade and read timeouts and what it owes (the pong, the upgrade request, the

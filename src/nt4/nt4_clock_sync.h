@@ -21,8 +21,7 @@
 // publisher's own local clock (e.g. a robot program's own uptime), so
 // whichever one happens to have booted earlier can spuriously "win" the
 // ordering forever, silently discarding every future write from the
-// other side. Confirmed against a real ntcore server (see nt4_widgets/
-// nt4_command_button.h): even a small, perfectly legitimate local
+// other side. Confirmed against a real ntcore server: even a small, perfectly legitimate local
 // timestamp loses this race against a continuously-updating robot
 // publisher's own clock.
 //

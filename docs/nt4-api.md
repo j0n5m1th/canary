@@ -38,7 +38,7 @@ can also be addressed by its Device ID.
 | `/Canary/BootselMode` | boolean | **Dev builds only.** Fresh `true` → USB BOOTSEL. |
 | `/Canary/LogSave`, `/Canary/LogExport` | boolean | **Dev builds only.** Fresh `true` runs Save / Export logs. |
 | `/Canary/DevMatch` | int | **Dev builds only.** Stand-in for ControlWord for after-match save (`1` / `2` / `0`). |
-| `/Canary/Devices/<id>/<name>` | as above | The same names for one board, [overriding the common one](#all-boards-or-one). `DevMatch` has none. |
+| `/Canary/Devices/<id>/<name>` | as above | The same names for one board, [overriding the common one](#all-boards-or-one). `DevMatch` and `ExcludedPages` have none. |
 
 The board also reads topics your pages display, Tunables sub-topics, CameraServer streams under
 `/CameraPublisher/<name>/streams`, and a few `/DriverStation` and `/FMSInfo` topics, plus the
@@ -124,6 +124,9 @@ Names you can list: `Pre-Match`, `FMS`, `Swerve`, `Field`, `Alerts`, `Radio`, `O
 `Factory`. Spelling and case must match. Anything else is ignored, including custom pages (stop
 publishing those, or set `hidden`), cameras, `diagnostics`, `Connecting` and `SafeAreaCalib`. At
 most 16 names are read, and a name over 31 bytes is ignored.
+
+`Radio` is also excluded, whatever the list says, while the [Canary Systemcore
+package](user-guide.md#radio) is not installed.
 
 An excluded page:
 
@@ -538,8 +541,9 @@ MSYS_NO_PATHCONV=1 python scripts/nt4-client.py --host <ip> list --prefix /Canar
 
 `/Canary/<name>` applies to every board. `/Canary/Devices/<id>/<name>` applies to one, and there is
 one rule: **a board's own value, when it is not empty, overrides the common one.** It holds for
-`ActivePage`, `AccentColor`, `RenderOrientation`, `ExcludedPages` and `Pages/<key>`. The development
-triggers (`BootselMode`, `LogSave`, `LogExport`) fire from either topic; `DevMatch` is common only.
+`ActivePage`, `AccentColor`, `RenderOrientation` and `Pages/<key>`. The development triggers
+(`BootselMode`, `LogSave`, `LogExport`) fire from either topic. `ExcludedPages` and `DevMatch` are
+common only.
 
 Publishing `""` (or an empty array) to a board's topic clears it, and the board follows the common
 one again. So does closing the publisher: a board's own value counts only while something publishes

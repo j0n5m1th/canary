@@ -106,20 +106,16 @@ static bool s_string_array_pool_full_logged;
 
 // Bumped only when a NEW topic enters the table or an existing one changes
 // type (see nt4_topics_revision() in the header). A caller that re-scans
-// the table every poll (camera/camera_pages.cpp) uses this to skip scans
+// the table every poll uses this to skip scans
 // that provably can't find anything new.
 static uint32_t s_revision;
 
-// Open-addressing hash indexes over s_topics[], one keyed by name and one
-// by server id, each holding (slot index + 1), 0 = empty, linear probing.
-// Linear scans are too slow here: on the board a scan of a
-// ~170-topic table costs ~10us (~8 cycles/entry at 150MHz) -- measured with
-// the main-loop profiler (CANARY_LOOP_PROFILE in diagnostics/loop_profile.h). Two
-// callers do a by-name lookup every main-loop iteration
-// (page_manager_poll()'s ActivePage read, bootsel_trigger_poll()), which
-// alone cut the connected main loop from ~54k to ~21k iterations/s, and
-// every incoming value record did two by-id scans. Sized at 2x
-// NT4_MAX_TOPICS so the load factor never exceeds 0.5.
+// Open-addressing hash indexes over s_topics[], one keyed by name and one by server id, each
+// holding (slot index + 1), 0 = empty, linear probing. Linear scans are too slow here: on the board
+// a scan of a ~170-topic table costs ~10us (~8 cycles/entry at 150MHz) -- measured with the
+// main-loop profiler (CANARY_LOOP_PROFILE). Two by-name lookups on every main-loop iteration cut
+// the connected main loop from ~54k to ~21k iterations/s, and every incoming value record did two
+// by-id scans. Sized at 2x NT4_MAX_TOPICS so the load factor never exceeds 0.5.
 #define NT4_TOPIC_INDEX_SIZE 256
 _Static_assert((NT4_TOPIC_INDEX_SIZE & (NT4_TOPIC_INDEX_SIZE - 1)) == 0,
                "index size must be a power of two");
@@ -261,7 +257,7 @@ const char *nt4_topics_name_at(size_t index) {
   // name out. Valid until the next nt4_topics_reset() or eviction
   // (nt4_topics_unannounce(), which moves the last topic into the freed
   // slot); announces only ever append and find_by_name() matches in place,
-  // so a caller enumerating the whole table in one pass (camera/camera_pages.cpp) can read each
+  // so a caller enumerating the whole table in one pass can read each
   // name through this pointer with no copy at all.
   if (index >= s_topic_count) {
     return NULL;
@@ -319,7 +315,7 @@ static void id_index_insert(size_t slot) {
 }
 
 // Inserting in slot order keeps equal ids (e.g. every local-only topic
-// shares NT4_LOCAL_ONLY_TOPIC_ID, and every topic whose session ended shares
+// shares NT4_LOCAL_ONLY_TOPIC_ID, and every entry without a server id shares
 // NT4_STALE_TOPIC_ID until it is announced again) probed in slot order, so
 // find_by_id() still returns the lowest slot -- exactly what the linear
 // scan it replaced did.
@@ -348,7 +344,8 @@ static void index_new_topic(size_t slot) {
   }
 }
 
-// The id of a topic kept from an earlier session whose id the server has not announced again.
+// The id of an entry that has none from the server: a topic kept from an earlier session and not
+// announced again, or one whose id the server has since given to another topic (retire_id()).
 // Never a real id, like NT4_LOCAL_ONLY_TOPIC_ID below.
 #define NT4_STALE_TOPIC_ID (UINT32_MAX - 1)
 
@@ -429,9 +426,23 @@ bool nt4_topics_get_source_timestamp_us(const char *name, uint64_t *out_us) {
 #endif
 }
 
+// The server has just given `id` to the topic `name`, so any other entry holding it is out of date:
+// no unannounce comes for a topic this board only published, and a pinned entry refuses one. Left in
+// place, the earlier slot would take the new topic's values. The entry keeps its name and value.
+static void retire_id(uint32_t id, const nt4_topic_t *keep) {
+  // A scan, not find_by_id(): that would rebuild the id index on every announce of a reconnect.
+  for (size_t slot = 0; slot < s_topic_count; ++slot) {
+    if (s_topics[slot].id == id && &s_topics[slot] != keep) {
+      s_topics[slot].id = NT4_STALE_TOPIC_ID;
+      s_id_index_dirty = true;
+    }
+  }
+}
+
 void nt4_topics_announce(uint32_t id, const char *name, const char *type) {
   nt4_topic_t *topic = find_by_name(name);
   const bool is_new = topic == NULL;
+  retire_id(id, topic);
   if (is_new) {
     if (s_topic_count >= NT4_MAX_TOPICS) {
       ++s_dropped_announces;

@@ -21,9 +21,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "canary_nt4/nt4_canary_publishers.h"
+#include "canary_nt4/nt4_status_topics.h"
+#include "canary_nt4/nt4_topic_names.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
 #include "nt4/nt4_subscriptions.h"
 #include "nt4/nt4_topics.h"

@@ -13,34 +13,17 @@
 extern "C" {
 #endif
 
-// Budget, counted in distinct topic names (a name shared by several
-// holders costs one slot -- see nt4_subscriptions_add()):
-//   12 permanent: the common /Canary/ inputs one by one (ActivePage,
-//     ExcludedPages, AccentColor, RenderOrientation, Pages/, and in
-//     development builds BootselMode, LogSave, LogExport, DevMatch), this Board's own
-//     /Canary/Devices/<id>/ prefix (identity/device_identity.h), the camera
-//     discovery prefix ("/CameraPublisher", src/camera/camera_pages.h), and
-//     the robot's ControlWord ("/DriverStation/ControlWord",
-//     src/robot_contact/robot_contact.cpp, which the screen policy and the lock read;
-//     the FMS page shares this slot);
-//   + up to PAGE_MAX_WIDGETS (9, src/pages/page.h) for the page on screen
-//     (a custom page can use all 9; the busiest built-in, FMS, uses 2
-//     distinct names; a camera page uses 1, its own local mirror topic);
-//   + 2 spare.
-// A Selectable takes 1 of the page's slots (a prefix subscription to
-// "<base>/"), so four selectables fit by layout.
-// = 23 (12 + 9 + 2). Raising PAGE_MAX_WIDGETS or adding another permanent subscription
-// (e.g. a future SmartDashboard/ Limelight-discovery prefix) needs this raised to match -- otherwise the page on screen
-// can fail to subscribe one of its own widgets.
+// The cap is in distinct topic names (a name shared by several holders costs one slot -- see
+// nt4_subscriptions_add()). Size it for the application's permanent names plus the most that come
+// and go at once; this firmware's sum is in docs/internals/pages.md, "Subscription budget". Too
+// low, and a holder fails to subscribe one of its topics.
 #define NT4_MAX_SUBSCRIPTIONS 23
-// The set is sent to the server as two subscriptions, so that a page change
-// (which rewrites the page's names) does not also re-send the permanent ones:
-// re-sending a subscription makes ntcore send the current value of every topic
-// it matches again, and the permanent page prefixes match every page
-// definition (up to 8 pages, each up to 8 KB) and the board's own topics.
+// The set is sent to the server as two subscriptions, so that a change to the names that come and
+// go does not also re-send the permanent ones: re-sending a subscription makes ntcore send the
+// current value of every topic it matches again, and a permanent prefix may match large ones.
 //   NT4_MAIN_SUBUID: the permanent names (nt4_subscriptions_add_permanent()),
 //     sent once per connection and again only if that set changes.
-//   NT4_PAGE_SUBUID: everything else (the page on screen's widgets).
+//   NT4_PAGE_SUBUID: everything else.
 #define NT4_MAIN_SUBUID 1
 #define NT4_PAGE_SUBUID 2
 
@@ -71,10 +54,8 @@ size_t nt4_subscriptions_count(void);
 // or new while the set is already full.
 bool nt4_subscriptions_add(const char *topic);
 
-// Same as nt4_subscriptions_add(), for a holder that never lets go (the
-// /Canary/ inputs, camera discovery, the ControlWord): the name moves to the
-// permanent class (NT4_MAIN_SUBUID) for as long as it stays in the set, even
-// if page holders share it.
+// Same as nt4_subscriptions_add(), for a holder that never lets go: the name moves to the permanent
+// class (NT4_MAIN_SUBUID) for as long as it stays in the set, even if other holders share it.
 bool nt4_subscriptions_add_permanent(const char *topic);
 
 // Whether `cls`'s list of names changed since it was last marked clean: a new

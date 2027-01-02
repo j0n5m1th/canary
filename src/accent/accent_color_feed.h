@@ -13,7 +13,8 @@
 // times a second at most.
 
 // Subscribes to the AccentColor topic and this board's own prefix, whose AccentColor overrides it
-// (nt4/device_setting.h). Both are PERMANENT subscriptions in nt4/nt4_subscriptions.h's budget
+// (canary_nt4/device_setting.h). Both are PERMANENT subscriptions in nt4/nt4_subscriptions.h's
+// budget
 // (never released). Call once at boot, after NT4 is initialized.
 void accent_color_feed_init();
 

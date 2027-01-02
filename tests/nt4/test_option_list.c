@@ -14,6 +14,7 @@
 #include "unity.h"
 
 void setUp(void) {
+  nt4_binary_frame_keep_whole(NULL);
   nt4_topics_reset();
 }
 void tearDown(void) {}
@@ -100,8 +101,34 @@ static void test_options_are_not_filtered_by_the_mjpg_prefix(void) {
   expect_element("/a/streams", 0, "mjpg:y");
 }
 
-// /Canary/ExcludedPages is kept whole like an option list, not filtered to "mjpg:" elements.
+// A topic the application registers is kept whole like an option list; any other string[] is
+// filtered to its "mjpg:" elements, and so is that one once the registration is gone.
+// BEHAVIOR: NT4-LAYER-002
+static void test_only_a_registered_topic_is_kept_whole(void) {
+  announce_options(2, "/app/names");
+  const char *both[] = {"one", "two"};
+  uint8_t record[64];
+  const size_t record_len = build_array_record(record, sizeof(record), 2, both, 2);
+  nt4_binary_frame_stats_t before = zero_stats();
+  size_t kept = 9;
+  TEST_ASSERT_TRUE(nt4_binary_frame_apply(record, record_len, &before));
+  TEST_ASSERT_TRUE(nt4_topics_get_string_array_count("/app/names", &kept));
+  TEST_ASSERT_EQUAL_size_t(0, kept);
+
+  nt4_binary_frame_keep_whole("/app/names");
+  TEST_ASSERT_TRUE(nt4_binary_frame_apply(record, record_len, &before));
+  TEST_ASSERT_TRUE(nt4_topics_get_string_array_count("/app/names", &kept));
+  TEST_ASSERT_EQUAL_size_t(2, kept);
+
+  nt4_binary_frame_keep_whole(NULL);
+  TEST_ASSERT_TRUE(nt4_binary_frame_apply(record, record_len, &before));
+  TEST_ASSERT_TRUE(nt4_topics_get_string_array_count("/app/names", &kept));
+  TEST_ASSERT_EQUAL_size_t(0, kept);
+}
+
+// The list of excluded pages, registered as excluded_pages_feed_init() does.
 static void test_the_excluded_pages_list_is_kept_whole(void) {
+  nt4_binary_frame_keep_whole("/Canary/ExcludedPages");
   announce_options(1, "/Canary/ExcludedPages");
   const char *items[] = {"FMS", "Radio", "Factory"};
   uint8_t data[128];
@@ -315,7 +342,7 @@ static void test_the_constants_match_the_documented_limits(void) {
   TEST_ASSERT_TRUE(NT4_STRING_ARRAY_ENTRY_MAX >= NT4_STRING_ARRAY_VALUE_MAX);
   TEST_ASSERT_EQUAL_INT(
       4, NT4_STRING_ARRAY_LARGE_SLOTS);  // one per selectable on a page (four by layout)
-  TEST_ASSERT_EQUAL_INT(8, NT4_STRING_ARRAY_POOL_SIZE);
+  TEST_ASSERT_EQUAL_INT(7, NT4_STRING_ARRAY_POOL_SIZE);
 }
 
 // A prefix subscription ("<base>/") is how one slot delivers a selectable's options, default and
@@ -376,7 +403,7 @@ static void test_the_longest_leaf_of_the_longest_base_is_stored_whole(void) {
 // Four option lists fit at once next to the cameras' two "streams" arrays; the cameras' empty "modes"
 // arrays and a selectable's empty list cost nothing; the excluded pages take the third small entry,
 // and the pool's eighth array is refused without a crash.
-static void test_four_full_option_lists_and_two_camera_arrays_fit_and_a_ninth_does_not(void) {
+static void test_four_full_option_lists_and_two_camera_arrays_fit_and_an_eighth_does_not(void) {
   char name[48];
   uint8_t data[640];
   char text[16][32];
@@ -427,8 +454,8 @@ static void test_four_full_option_lists_and_two_camera_arrays_fit_and_a_ninth_do
   }
   TEST_ASSERT_TRUE(nt4_topics_get_string_array_count("/CameraPublisher/c1/streams", &count));
   TEST_ASSERT_EQUAL_size_t(2, count);
-  // The other two small entries are for the excluded pages, the common list and the board's own:
-  // the whole list of built-in pages fits each.
+  // The third small entry is for the excluded pages: the whole list of built-in pages fits it.
+  nt4_binary_frame_keep_whole("/Canary/ExcludedPages");
   const char *excluded[] = {"Pre-Match", "FMS",      "Swerve", "Field",  "Alerts",
                             "Radio",     "Overview", "System", "Factory"};
   announce_options(31, "/Canary/ExcludedPages");
@@ -436,18 +463,13 @@ static void test_four_full_option_lists_and_two_camera_arrays_fit_and_a_ninth_do
   stats = zero_stats();
   TEST_ASSERT_TRUE(nt4_binary_frame_apply(data, len, &stats));
   TEST_ASSERT_EQUAL_UINT32(1, stats.values_applied);
-  announce_options(32, "/Canary/Devices/000000/ExcludedPages");
-  len = build_array_record(data, sizeof(data), 32, excluded, 9);
-  stats = zero_stats();
-  TEST_ASSERT_TRUE(nt4_binary_frame_apply(data, len, &stats));
-  TEST_ASSERT_EQUAL_UINT32(1, stats.values_applied);
-  // The pool is now full (4 large + 4 small): a ninth non-empty array is refused, not a crash.
-  announce_options(40, "/Tunables/Ninth/options");
+  // The pool is now full (4 large + 3 small): an eighth non-empty array is refused, not a crash.
+  announce_options(40, "/Tunables/Eighth/options");
   stats = zero_stats();
   len = build_array_record(data, sizeof(data), 40, items, 1);
   TEST_ASSERT_TRUE(nt4_binary_frame_apply(data, len, &stats));
   TEST_ASSERT_EQUAL_UINT32(0, stats.values_applied);
-  TEST_ASSERT_FALSE(nt4_topics_get_string_array_count("/Tunables/Ninth/options", &count));
+  TEST_ASSERT_FALSE(nt4_topics_get_string_array_count("/Tunables/Eighth/options", &count));
 }
 
 // A list that grows past what its small entry holds moves to a large one.
@@ -481,6 +503,7 @@ int main(void) {
   RUN_TEST(test_a_normal_options_list_is_kept_whole_in_the_robots_order);
   RUN_TEST(test_an_empty_options_array_is_stored_as_zero_elements);
   RUN_TEST(test_options_are_not_filtered_by_the_mjpg_prefix);
+  RUN_TEST(test_only_a_registered_topic_is_kept_whole);
   RUN_TEST(test_the_excluded_pages_list_is_kept_whole);
   RUN_TEST(test_sixteen_options_of_31_bytes_fit_exactly);
   RUN_TEST(test_options_beyond_16_are_dropped_not_fatal);
@@ -493,7 +516,7 @@ int main(void) {
   RUN_TEST(test_the_constants_match_the_documented_limits);
   RUN_TEST(test_the_children_of_a_prefix_subscription_are_all_stored_and_found_by_exact_name);
   RUN_TEST(test_the_longest_leaf_of_the_longest_base_is_stored_whole);
-  RUN_TEST(test_four_full_option_lists_and_two_camera_arrays_fit_and_a_ninth_does_not);
+  RUN_TEST(test_four_full_option_lists_and_two_camera_arrays_fit_and_an_eighth_does_not);
   RUN_TEST(test_a_list_that_outgrows_its_entry_moves_to_a_large_one);
   return UNITY_END();
 }

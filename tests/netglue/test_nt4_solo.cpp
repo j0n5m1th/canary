@@ -1,6 +1,7 @@
 // BEHAVIOR: NT4-CONN-015 (see docs/internals/behavior.md)
 //
-// src/nt4/nt4_solo.c, the real file, against a stubbed NT4 client: which topics exist, the session,
+// src/canary_nt4/nt4_solo.c, the real file, against a stubbed NT4 client: which topics exist, the
+// session,
 // and whether the board was told to serve the plain topics.
 
 #include <cstdio>
@@ -8,8 +9,9 @@
 #include <string>
 #include <vector>
 
+#include "canary_nt4/nt4_canary_publishers.h"
+#include "canary_nt4/nt4_solo.h"
 #include "identity/device_identity.h"
-#include "nt4/nt4_solo.h"
 #include "unity.h"
 
 namespace {

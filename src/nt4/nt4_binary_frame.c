@@ -4,25 +4,27 @@
 #include <string.h>
 
 #include "debug_log.h"
-#include "identity/device_identity.h"
 #include "nt4_msgpack.h"
 #include "nt4_router.h"
-#include "nt4_topic_names.h"
 #include "nt4_topics.h"
+
+static const char *s_keep_whole;
+
+void nt4_binary_frame_keep_whole(const char *name) {
+  s_keep_whole = name;
+}
 
 // True if topic id's string[] is kept whole (within the NT4_OPTION_LIST_* limits) instead of
 // filtered to "mjpg:" elements: a Selectable's option list (its name ends in
-// NT4_OPTION_LIST_NAME_SUFFIX, "/options") or NT4_EXCLUDED_PAGES_TOPIC. Done here, in
-// flash-resident code, rather than as a topic-table function (nt4_topics.c runs from SRAM,
-// which is nearly full).
+// NT4_OPTION_LIST_NAME_SUFFIX, "/options") or the one the application registered. Done here, in
+// flash-resident code, rather than as a topic-table function (nt4_topics.c runs from SRAM, which is
+// nearly full).
 static bool keeps_every_element(uint32_t id) {
   const char *name = nt4_topics_name_of_id(id);
   if (name == NULL) {
     return false;
   }
-  // The common list and each Board's own (identity/device_identity.h).
-  if (strcmp(name, NT4_EXCLUDED_PAGES_TOPIC) == 0 ||
-      strcmp(name, device_topic(DEVICE_TOPIC_EXCLUDED_PAGES)) == 0) {
+  if (s_keep_whole != NULL && strcmp(name, s_keep_whole) == 0) {
     return true;
   }
   static const char kSuffix[] = NT4_OPTION_LIST_NAME_SUFFIX;
@@ -222,7 +224,7 @@ static bool apply_record(const uint8_t *data, size_t end, size_t pos,
       size_t total_len = 0;
       size_t dropped = 0;
       if (id_ok && keeps_every_element(uid)) {
-        // A Selectable's "<base>/options", or the excluded pages: keep every element
+        // A Selectable's "<base>/options", or the registered topic: keep every element
         // within the NT4_OPTION_LIST_* limits (16 x 31 bytes), drop the rest.
         if (!nt4_msgpack_read_string_array_keep_fitting(
                 data, end, &pos, buf, sizeof(buf), NT4_OPTION_LIST_MAX_ELEMENTS,

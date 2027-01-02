@@ -1,4 +1,5 @@
-// BEHAVIOR: PAGE-056 (see docs/internals/behavior.md; audited by scripts/check-behavior-links.py)
+// BEHAVIOR: PAGE-056, NT4-LAYER-002 (see docs/internals/behavior.md; audited by
+// scripts/check-behavior-links.py)
 //
 // /Canary/ExcludedPages end to end: a string[] as a server sends it, through the real announce
 // parser and binary-frame decoder into the real topic table, read by the real feed and applied by the
@@ -11,12 +12,12 @@
 #include <string>
 #include <vector>
 
+#include "canary_nt4/nt4_status_topics.h"
 #include "lvgl.h"
 
 #include "board/board_info.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_subscriptions.h"
 #include "nt4/nt4_topics.h"
 #include "pages/excluded_pages_feed.h"
@@ -44,6 +45,8 @@ constexpr uint32_t kActivePageId = 8;
 std::vector<uint16_t> g_framebuffer;
 lv_obj_t *g_screen = nullptr;
 uint32_t g_now = 1000;
+
+bool g_package_installed = true;
 
 void flush_cb(lv_display_t *display, const lv_area_t *, uint8_t *) {
   lv_display_flush_ready(display);
@@ -164,7 +167,13 @@ void connect() {
 
 }  // namespace
 
+// The feed's other input (the real one is in pkg_version_client.cpp, tested in tests/netglue/).
+bool pkg_version_client_package_installed() {
+  return g_package_installed;
+}
+
 void setUp() {
+  g_package_installed = true;
   nt4_topics_reset();
   nt4_subscriptions_reset();
   drive_fake_set_connected(false);
@@ -172,6 +181,7 @@ void setUp() {
   page_loader_init();
   excluded_pages_feed_reset_for_test();
   page_manager_init(g_screen, kBuiltinPages, kBuiltinPageCount);
+  excluded_pages_feed_init();
   poll();
   announce(kExcludedId, NT4_EXCLUDED_PAGES_TOPIC, "string[]");
   announce(kActivePageId, NT4_ACTIVE_PAGE_TOPIC, "string");
@@ -187,22 +197,18 @@ static void test_the_board_subscribes_to_the_list(void) {
   TEST_ASSERT_TRUE(nt4_subscriptions_contains(NT4_EXCLUDED_PAGES_TOPIC));
 }
 
-// As for every setting, the board's own list overrides the common one while it is not empty.
-// BEHAVIOR: MULTI-003
-static void test_this_boards_own_list_overrides_the_common_one(void) {
+// The list is one setting for every board: a list under a board's own prefix is not read, unlike the
+// board's own page, accent color and orientation.
+static void test_a_list_addressed_to_one_board_is_ignored(void) {
   constexpr uint32_t kOwnId = 9;
-  announce(kOwnId, device_topic(DEVICE_TOPIC_EXCLUDED_PAGES), "string[]");
+  const std::string own = std::string(device_topic(DEVICE_TOPIC_PREFIX)) + "ExcludedPages";
+  announce(kOwnId, own.c_str(), "string[]");
   connect();
   exclude({"FMS"});
+  // Were it read, a non-empty list of its own would replace the common one and bring FMS back.
   std::string frame = record(kOwnId, 20);
   frame += static_cast<char>(0x91);
-  frame += short_string("Radio");
-  apply_frame(frame);
-  poll();
-  TEST_ASSERT_EQUAL_STRING("Pre-Match FMS Swerve Field Alerts Overview System Factory",
-                           page_keys().c_str());
-  frame = record(kOwnId, 20);
-  frame += static_cast<char>(0x90);  // emptied: back to the common list
+  frame += short_string("mjpg:x");  // an element even the camera filter keeps
   apply_frame(frame);
   poll();
   TEST_ASSERT_EQUAL_STRING("Pre-Match Swerve Field Alerts Radio Overview System Factory",
@@ -340,6 +346,29 @@ static void test_leaving_diagnostics_does_not_return_to_a_page_excluded_meanwhil
   TEST_ASSERT_EQUAL_STRING("Pre-Match", active());
 }
 
+// BEHAVIOR: PAGE-057
+static void test_radio_is_excluded_until_the_systemcore_package_is_there(void) {
+  g_package_installed = false;
+  connect();
+  TEST_ASSERT_EQUAL_STRING("Pre-Match FMS Swerve Field Alerts Overview System Factory",
+                           page_keys().c_str());
+  request("Radio");
+  TEST_ASSERT_EQUAL_STRING("Pre-Match", active());
+
+  g_package_installed = true;  // the standing request is honored
+  poll();
+  TEST_ASSERT_EQUAL_STRING(kAllBuiltins, page_keys().c_str());
+  TEST_ASSERT_EQUAL_STRING("Radio", active());
+
+  g_package_installed = false;
+  poll();
+  TEST_ASSERT_EQUAL_STRING("Pre-Match", active());
+
+  exclude({"FMS"});  // the robot's list adds to it
+  TEST_ASSERT_EQUAL_STRING("Pre-Match Swerve Field Alerts Overview System Factory",
+                           page_keys().c_str());
+}
+
 static void test_excluding_releases_the_left_pages_subscriptions(void) {
   connect();
   const size_t on_default = nt4_subscriptions_count();
@@ -362,7 +391,7 @@ int main(void) {
 
   UNITY_BEGIN();
   RUN_TEST(test_the_board_subscribes_to_the_list);
-  RUN_TEST(test_this_boards_own_list_overrides_the_common_one);
+  RUN_TEST(test_a_list_addressed_to_one_board_is_ignored);
   RUN_TEST(test_with_no_list_every_built_in_page_is_swipeable);
   RUN_TEST(test_excluded_pages_leave_the_page_keys_and_the_swipe_order);
   RUN_TEST(test_a_new_list_replaces_the_old_one_and_an_empty_one_restores_everything);
@@ -376,6 +405,7 @@ int main(void) {
   RUN_TEST(test_a_value_that_is_not_a_string_array_excludes_nothing);
   RUN_TEST(test_all_built_ins_can_be_excluded_once_a_custom_page_exists);
   RUN_TEST(test_leaving_diagnostics_does_not_return_to_a_page_excluded_meanwhile);
+  RUN_TEST(test_radio_is_excluded_until_the_systemcore_package_is_there);
   RUN_TEST(test_excluding_releases_the_left_pages_subscriptions);
   return UNITY_END();
 }

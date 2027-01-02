@@ -8,8 +8,8 @@
 
 #include <cstddef>
 #include <cstdint>
-
-#include "nt4/device_setting.h"
+#include "canary_nt4/device_setting.h"
+#include "canary_nt4/nt4_topic_names.h"
 
 // One reader's cached references to the two topics; zero-initialize it.
 using PageRequestRefs = DeviceSettingRefs;

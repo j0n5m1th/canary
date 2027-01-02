@@ -17,7 +17,7 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
 - Several boards can be on one robot. With one, nothing changes. With more, the `/Canary/` topics
   still reach every board, and each has a six-character Device ID, shown on its `Connecting` screen
   and Diagnostics page, whose `/Canary/Devices/<id>/` topics override them for that board: page,
-  accent color, screen orientation, excluded pages and custom pages. Each board has its own MAC
+  accent color, screen orientation and custom pages. Each board has its own MAC
   address and USB subnet. `/Canary/Status/*` is published only while there is one board; with more,
   read `/Canary/Devices/<id>/Status/*`. See
   [docs/nt4-api.md](docs/nt4-api.md#more-than-one-canary).
@@ -39,6 +39,9 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
 - The Systemcore package now lets boards and other devices on the Systemcore's USB ports or WiFi
   reach the radio, and the rest of the robot network, with nothing else to set up. Removing the
   package removes the firewall rules.
+
+- The Radio page shows only when the Systemcore package is installed, since the board cannot reach
+  the radio without it. This includes a robot set up with the radio forwarding script alone.
 
 ### Changed
 
@@ -68,6 +71,9 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
   `usbN`, so a board on one can reach the radio. Run it again over an older install.
 - A board that loses the connection for 30 seconds tries every address again. Before, one whose
   adapter a Systemcore renamed across a reboot kept trying the old address until power-cycled.
+
+- A value could be ignored (a page request, a setting, a remote BOOTSEL) after the NT4 server gave a removed
+  topic's id to a new one.
 
 - After the NT4 connection dropped and came back, a topic from the earlier session could keep receiving values meant
   for another topic that the server gave the same id.

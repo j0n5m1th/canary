@@ -6,6 +6,7 @@
 // is bounded below the buffer), so the only reachable ERR_VAL is a subscribe payload over
 // NT4_SUBSCRIBE_PAYLOAD_MAX, tested below. The dynamic-publisher pool-full case is not here.
 
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "nt4_glue_fixture.h"
 
 #include "nt4/nt4_publish.h"
@@ -147,6 +148,7 @@ static void test_upgrade_request_hard_error_closes(void) {
 
 // ---- the other Boards' topic names --------------------------------------------------------------
 
+// BEHAVIOR: NT4-CONN-017
 // Asked for only when a save first needs it (log_store/log_turn.h): names without values, once per
 // session, and again after a reconnect.
 static void test_the_device_topic_names_are_asked_for_once_a_session(void) {
@@ -157,7 +159,9 @@ static void test_the_device_topic_names_are_asked_for_once_a_session(void) {
   TEST_ASSERT_TRUE(nt4_watch_devices());
   parse_wire();
   TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("\"topicsonly\":true"));
-  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("[\"/Canary/Devices/\"]"));
+  // The common status names too: a lone board publishes them, and the server sends no unannounce for
+  // a topic a client only published (NT4-CONN-017).
+  TEST_ASSERT_EQUAL_INT(1, count_text_frames_with("[\"/Canary/Devices/\",\"/Canary/Status/\"]"));
 }
 
 // A page may hold a publisher per widget (9), and a save started over it needs two more for its turn
@@ -174,7 +178,7 @@ static void test_a_full_page_of_publishers_still_leaves_room_for_the_save_signal
   (void)start_bool("/Test/Saving");
 }
 
-// ---- a lone Board's plain topics (nt4/nt4_solo.h) ---------------------------------------------
+// ---- a lone Board's plain topics (canary_nt4/nt4_solo.h) ----------------------------------------
 
 static void test_a_board_publishes_no_common_topic_until_told_it_is_alone(void) {
   (void)open_quiet();

@@ -1,12 +1,12 @@
-#include "nt4/nt4_solo.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 
+#include "canary_nt4/nt4_canary_publishers.h"
+#include "canary_nt4/nt4_peers.h"
+#include "canary_nt4/nt4_solo.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_peers.h"
-#include "nt4/nt4_publish.h"
 
 static uint32_t s_session;  // the one s_since_ms and s_alone belong to, 0 while disconnected
 static uint32_t s_since_ms;

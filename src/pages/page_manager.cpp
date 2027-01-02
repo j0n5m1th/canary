@@ -2,11 +2,11 @@
 
 #include <cstring>
 
+#include "canary_nt4/nt4_status_topics.h"
 #include "compiler_attrs.h"
 #include "widgets/nothrow_new.h"
 
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "debug_log.h"
 #include "drivers/common/display_pixel_shift.h"
 #include "pages/active_page_decision.h"

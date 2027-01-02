@@ -18,7 +18,7 @@
 // when the value changes.
 
 // Subscribes to the common topic and takes a reference on this board's own prefix, whose
-// RenderOrientation overrides it (nt4/device_setting.h). Call once at boot, after NT4 is
+// RenderOrientation overrides it (canary_nt4/device_setting.h). Call once at boot, after NT4 is
 // initialized.
 void render_orientation_feed_init();
 

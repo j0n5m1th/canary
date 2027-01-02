@@ -18,6 +18,7 @@
 #include "lvgl.h"
 
 #include "board/board_info.h"
+#include "canary_nt4/nt4_canary_publishers.h"
 #include "camera/camera_layout.h"
 #include "debug_log.h"
 #include "robot_contact/robot_contact.h"

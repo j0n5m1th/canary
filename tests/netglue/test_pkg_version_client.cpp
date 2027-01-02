@@ -330,6 +330,26 @@ static void test_the_service_closing_without_a_byte_changes_nothing(void) {
   assert_next_request_after(POLL_MS);
 }
 
+// BEHAVIOR: PAGE-057
+static void test_the_package_counts_as_installed_only_once_it_has_answered(void) {
+  TEST_ASSERT_FALSE(pkg_version_client_package_installed());  // nothing heard yet
+  answer_with(connect_and_accept());
+  TEST_ASSERT_TRUE(pkg_version_client_package_installed());
+
+  advance(POLL_MS);  // a check that times out says nothing
+  advance(TIMEOUT_MS);
+  TEST_ASSERT_TRUE(pkg_version_client_package_installed());
+
+  s_connected = false;  // nor does a dropped link (a robot code restart)
+  poll();
+  TEST_ASSERT_TRUE(pkg_version_client_package_installed());
+
+  s_connected = true;
+  poll();
+  fake_tcp_refuse(fake_tcp_last_pcb(), ERR_RST);  // the package was removed
+  TEST_ASSERT_FALSE(pkg_version_client_package_installed());
+}
+
 // ---- errors and timeouts ----------------------------------------------------------------------
 
 static void test_a_refused_connection_means_no_package_and_clears_the_alert(void) {
@@ -545,6 +565,7 @@ int main(void) {
   RUN_TEST(test_a_body_shorter_than_its_content_length_changes_nothing);
   RUN_TEST(test_the_service_closing_before_the_answer_is_complete_changes_nothing);
   RUN_TEST(test_the_service_closing_without_a_byte_changes_nothing);
+  RUN_TEST(test_the_package_counts_as_installed_only_once_it_has_answered);
   RUN_TEST(test_a_refused_connection_means_no_package_and_clears_the_alert);
   RUN_TEST(test_other_connect_errors_change_nothing);
   RUN_TEST(test_a_reset_in_the_middle_of_the_answer_changes_nothing);

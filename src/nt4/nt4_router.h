@@ -1,10 +1,8 @@
 #pragma once
 
 // Lets another module take some topics away from the topic table (nt4_topics.h):
-// their announces and values go to it instead. Used by the page loader for
-// /Canary/Pages/<key> (a page definition is a string of up to 8 KB, far over
-// the table's 128-byte values, and the table must never be able to crowd one
-// out).
+// their announces and values go to it instead. For values the table cannot
+// hold, or topics it must never be able to crowd out.
 //
 // Pure (no lwIP/Pico SDK): nt4_announce.c and nt4_binary_frame.c consult the
 // one registered router; with none registered every topic goes to the table as

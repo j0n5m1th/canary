@@ -15,3 +15,7 @@ void pkg_version_client_init();
 
 // Once per main-loop iteration. Does nothing until the main NT4 connection is up.
 void pkg_version_client_poll();
+
+// Whether the last check that settled it found the package. False until one has; a check that says
+// nothing either way, or a dropped link, leaves it.
+bool pkg_version_client_package_installed();

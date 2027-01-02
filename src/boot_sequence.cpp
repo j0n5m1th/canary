@@ -31,6 +31,8 @@
 #include "network/network_candidates.h"
 #include "network/usb_netif.h"
 #include "camera/camera_pages.h"
+#include "canary_nt4/nt4_canary_publishers.h"
+#include "pages/excluded_pages_feed.h"
 #include "pages/page_loader.h"
 #include "pages/page_manager.h"
 #include "pages/page_registry.h"
@@ -127,6 +129,7 @@ void boot_network(uint32_t (*debug_log_clock)(), uint32_t (*lvgl_tick)()) {
   print_netif_addrs("USB netif", canary_usb_netif());
   debug_log_uart_printf("[main] starting NetworkTables websocket client\n");
   boot_trace_mark("dhcp/dns servers ready");
+  nt4_canary_publishers_init();  // before nt4_start(), in apply_network_candidate()
   apply_network_candidate(0);
   boot_trace_mark("network candidate 0 applied");
 }
@@ -173,6 +176,7 @@ void boot_ui_and_clients(uint32_t (*lvgl_tick)()) {
   boot_trace_mark("bootsel_trigger_init()");
   bootsel_trigger_init();
   accent_color_feed_init();
+  excluded_pages_feed_init();
   render_orientation_feed_init();
   robot_contact_init();
   // The Hub client and the HTTP status clients of the Systemcore, in the order

@@ -99,7 +99,10 @@ only when its last reference is released. Several widgets often want the same to
 - Permanent subscriptions use `nt4_subscribe_permanent()`. Never route per-page changes through the
   permanent set.
 - `NT4_MAX_SUBSCRIPTIONS` is 23 distinct names: 12 permanent, up to `PAGE_MAX_WIDGETS` (9) for the
-  page on screen, and 2 spare. Raising `PAGE_MAX_WIDGETS` or adding a permanent subscription means
+  page on screen, and 2 spare. The permanent ones are the common `/Canary/` inputs one by one
+  (`ActivePage`, `ExcludedPages`, `AccentColor`, `RenderOrientation`, `Pages/`, and in development
+  builds `BootselMode`, `LogSave`, `LogExport`, `DevMatch`), this Board's own `/Canary/Devices/<id>/`
+  prefix, `/CameraPublisher` and `/DriverStation/ControlWord`. Raising `PAGE_MAX_WIDGETS` or adding a permanent subscription means
   raising `NT4_MAX_SUBSCRIPTIONS` to match.
 
 `tests/pages/test_page_activation_memory.cpp` cycles every built-in page, and a custom page using
@@ -139,7 +142,8 @@ swipe over both until what they ask for changes. Below, "the request" is that re
   the next poll; only a later one moves the page. A robot that names `diagnostics` itself gets an ordinary page, not a held one;
   `page_manager_diagnostics_open()` is the one query for "is the diagnostics page up".
 
-A lone board also serves `/Canary/ActivePage` (`src/nt4/nt4_solo.c`), initialized to `""`, but only if
+A lone board also serves `/Canary/ActivePage` (`src/canary_nt4/nt4_solo.c`), initialized to `""`,
+but only if
 the topic has no value yet, so a controlling app's selection is never overwritten. A switch's
 unsubscribe-old and subscribe-new steps are batched into one subscription update with
 `nt4_subscribe_defer_begin()` and `_end()` in `switch_to()`.
@@ -184,9 +188,9 @@ change or per swipe, not per poll.
 
 ### Excluded built-in pages
 
-`src/pages/excluded_pages_feed.{h,cpp}` reads `/Canary/ExcludedPages`, or the board's own list while
-that is not empty, when a value generation changes, turns the names into a bit mask over the built-in tier (`swipe_tiers_exclusion_bit()`) and
-calls `page_manager_set_excluded_pages()`, which re-registers the built-in tier. To the rest of the
+`src/pages/excluded_pages_feed.{h,cpp}` reads `/Canary/ExcludedPages` when its value generation
+changes, turns the names into a bit mask over the built-in tier (`swipe_tiers_exclusion_bit()`),
+adds `Radio` while `pkg_version_client_package_installed()` is false, and calls `page_manager_set_excluded_pages()`, which re-registers the built-in tier. To the rest of the
 firmware an excluded page is absent: `swipe_tiers_find()` does not return it and it is not a swipe
 target. So leaving an excluded page on screen is the vanished-page fallback, and a request for one
 is an unresolved request that is retried when the set changes. The one exception lives in

@@ -1,5 +1,6 @@
 #include "app_loop_ui.h"
 
+#include "canary_nt4/nt4_solo.h"
 #include "uptime_ms.h"
 #include "lvgl.h"
 
@@ -21,7 +22,6 @@
 #include "log_store/log_triggers.h"
 #include "orientation/render_orientation_feed.h"
 #include "pages/diagnostics_exit.h"
-#include "nt4/nt4_solo.h"
 #include "pages/excluded_pages_feed.h"
 #include "pages/page_loader.h"
 #include "pages/page_manager.h"

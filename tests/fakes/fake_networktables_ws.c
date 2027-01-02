@@ -10,9 +10,11 @@
 // delivers any values is itself a real, intended state, not a test
 // artifact.
 
+#include "canary_nt4/nt4_canary_publishers.h"
+#include "canary_nt4/nt4_status_topics.h"
+#include "canary_nt4/nt4_topic_names.h"
 #include "identity/device_identity.h"
 #include "nt4/networktables_ws.h"
-#include "nt4/nt4_status_topics.h"
 #include "nt4/nt4_publish.h"
 
 #include <string.h>
@@ -115,7 +117,7 @@ void nt4_set_active_page(const char *key) {
     return;  // a failed send mirrors nothing locally, like the real client
   }
   // Mirrors the value locally, exactly like the real client does
-  // (networktables_ws.c's nt4_set_active_page()): a real ntcore server
+  // (nt4_canary_publishers.c's nt4_set_active_page()): a real ntcore server
   // does NOT echo this client's own publish back to its own subscription,
   // so page_manager_poll() must see a firmware-originated switch (a
   // swipe, or the vanished-page fallback) through the same read path a

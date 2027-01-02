@@ -26,16 +26,11 @@ extern "C" {
 #define NT4_TOPIC_AGE_TRACKING 0
 #endif
 
-// Every topic the board is subscribed to takes a slot: the /Canary/ inputs
-// (ActivePage, AccentColor, RenderOrientation, BootselMode and the board's own
-// /Canary/Devices/<id>/ topics -- page definitions never do, the page loader claims
-// them through nt4_router.h), the ControlWord, every /CameraPublisher/<name>/*
-// topic (about 5 per camera), and the topics of the page on screen
-// (prefix-matched, so a page topic's children count too). Measured on a
-// Systemcore with one Limelight and on a WPILib sim with 156 topics: 17 to 23
-// in use. 128 leaves room for a busy page, several cameras and a robot's
-// /Canary/ neighbors; each slot costs ~256 bytes (NT4_TOPIC_NAME_MAX +
-// NT4_TOPIC_TYPE_MAX + NT4_STRING_VALUE_MAX + bookkeeping). A full table
+// Every subscribed topic takes a slot (prefix matches, so a topic's children count too), except
+// those another module claims through nt4_router.h. Measured in this firmware's use on a Systemcore
+// with one camera and on a WPILib sim with 156 topics: 17 to 23 in use. 128 leaves room for a busy
+// page, several cameras and a robot's neighboring topics; each slot costs ~256 bytes
+// (NT4_TOPIC_NAME_MAX + NT4_TOPIC_TYPE_MAX + NT4_STRING_VALUE_MAX + bookkeeping). A full table
 // drops the announce (X in the diagnostics line) until a reconnect.
 #define NT4_MAX_TOPICS 128
 // 68, not 64: PhotonVision's default camera topic,
@@ -116,12 +111,12 @@ typedef enum {
 // NT4_STRING_ARRAY_ENTRY_MAX (512) bytes -- one per Selectable on a page,
 // four by layout -- and NT4_STRING_ARRAY_SMALL_SLOTS entries of
 // NT4_STRING_ARRAY_VALUE_MAX (384) bytes for the camera "streams" arrays (the real
-// 2-camera sample needed one each) and for NT4_EXCLUDED_PAGES_TOPIC. An array takes the
+// 2-camera sample needed one each) and for an application's own list. An array takes the
 // first free entry big enough for it, smallest class first, so a camera array only lands in
 // a large entry once the small ones are gone. An EMPTY array (a camera "modes" array, which the
 // retention policy empties, or a selectable's "options": []) takes no entry at all.
-// 4 x 512 + 4 x 384 = 3,584 bytes.
-#define NT4_STRING_ARRAY_SMALL_SLOTS 4
+// 4 x 512 + 3 x 384 = 3,200 bytes.
+#define NT4_STRING_ARRAY_SMALL_SLOTS 3
 #define NT4_STRING_ARRAY_LARGE_SLOTS 4
 #define NT4_STRING_ARRAY_POOL_SIZE (NT4_STRING_ARRAY_SMALL_SLOTS + NT4_STRING_ARRAY_LARGE_SLOTS)
 
@@ -136,8 +131,8 @@ typedef enum {
 // Dropped elements are logged on the trace channel by the decoder, never an
 // error: an oversize value does not abort the frame. Option lists share the
 // string[] pool above; a full-size one (16 x (31 + NUL) = 512 bytes) needs one
-// of its large entries. NT4_EXCLUDED_PAGES_TOPIC (nt4_topic_names.h) is kept the
-// same way, under the same limits (every built-in page key fits them).
+// of its large entries. A topic registered with nt4_binary_frame_keep_whole() is kept
+// the same way, under the same limits.
 #define NT4_OPTION_LIST_NAME_SUFFIX "/options"
 #define NT4_OPTION_LIST_MAX_ELEMENTS 16
 #define NT4_OPTION_LIST_MAX_ELEMENT_LEN 31
@@ -175,7 +170,7 @@ uint32_t nt4_topics_dropped_announces(void);
 // another type). A same-type re-announce (e.g. every reconnect) does NOT
 // bump it, and neither does any value update or an eviction (an unannounce:
 // nothing new can have appeared). A caller that would
-// otherwise re-scan the whole table every poll (camera/camera_pages.cpp)
+// otherwise re-scan the whole table every poll
 // can remember the last revision it acted on and skip the scan while it's
 // unchanged: no topic, and no topic's type, can have appeared since.
 uint32_t nt4_topics_revision(void);
@@ -211,7 +206,8 @@ bool nt4_topics_get_announced_type(const char *name, char *out, size_t out_size)
 // Registers a topic announced by the server, matching an existing entry
 // by name (server-assigned ids are per-connection and can change across a
 // reconnect) or creating a new one if the table isn't full. No-op if the
-// table is full and the topic is unseen.
+// table is full and the topic is unseen. Either way, any other entry still
+// holding `id` loses it: the server has given it to this topic.
 void nt4_topics_announce(uint32_t id, const char *name, const char *type);
 
 // Applies a server "unannounce" ({name, id}): removes the topic whose id AND
@@ -318,7 +314,7 @@ bool nt4_topics_get_int(const char *name, int64_t *value);
 bool nt4_topics_get_string(const char *name, char *out, size_t out_size);
 
 // Cached lookup for a caller that reads the same topic on every poll
-// (page_manager_poll()'s ActivePage read, bootsel_trigger_poll()). Keep one
+// every main-loop iteration. Keep one
 // zero-initialized nt4_topic_ref_t per topic and pass the same name every
 // time. Once the topic exists, reads through the ref go straight to its
 // slot -- no hashing, no string compare; until it exists, the ref only
