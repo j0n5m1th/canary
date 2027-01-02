@@ -9,11 +9,13 @@
 #include "page_keys.h"
 #include "pages/page_manager.h"
 #include "pages/swipe_tiers.h"
+#include "pkg_version/pkg_version_client.h"
 
 namespace {
 
 nt4_topic_ref_t s_ref;
 uint32_t s_generation = 0;
+uint32_t s_listed = 0;  // the robot's list, as a mask
 
 uint32_t read_mask() {
   size_t count = 0;
@@ -38,12 +40,16 @@ void excluded_pages_feed_init() {
 
 void excluded_pages_feed_poll() {
   const uint32_t generation = nt4_value_generation_ref(&s_ref, NT4_EXCLUDED_PAGES_TOPIC);
-  if (generation == s_generation) {
-    return;
+  if (generation != s_generation) {
+    s_generation = generation;
+    s_listed = read_mask();
   }
-  s_generation = generation;
 
-  const uint32_t mask = read_mask();
+  // The Radio page needs the firewall rules the Systemcore package installs (ADR 0021).
+  uint32_t mask = s_listed;
+  if (!pkg_version_client_package_installed()) {
+    mask |= swipe_tiers_exclusion_bit("Radio");
+  }
   if (mask != swipe_tiers_excluded()) {
     debug_log_linef("[PageManager] excluded built-in pages changed (mask 0x%lx)\n",
                     static_cast<unsigned long>(mask));
@@ -54,4 +60,5 @@ void excluded_pages_feed_poll() {
 void excluded_pages_feed_reset_for_test() {
   s_ref = {};
   s_generation = 0;
+  s_listed = 0;
 }

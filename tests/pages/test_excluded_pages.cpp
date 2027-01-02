@@ -46,6 +46,8 @@ std::vector<uint16_t> g_framebuffer;
 lv_obj_t *g_screen = nullptr;
 uint32_t g_now = 1000;
 
+bool g_package_installed = true;
+
 void flush_cb(lv_display_t *display, const lv_area_t *, uint8_t *) {
   lv_display_flush_ready(display);
 }
@@ -165,7 +167,13 @@ void connect() {
 
 }  // namespace
 
+// The feed's other input (the real one is in pkg_version_client.cpp, tested in tests/netglue/).
+bool pkg_version_client_package_installed() {
+  return g_package_installed;
+}
+
 void setUp() {
+  g_package_installed = true;
   nt4_topics_reset();
   nt4_subscriptions_reset();
   drive_fake_set_connected(false);
@@ -338,6 +346,29 @@ static void test_leaving_diagnostics_does_not_return_to_a_page_excluded_meanwhil
   TEST_ASSERT_EQUAL_STRING("Pre-Match", active());
 }
 
+// BEHAVIOR: PAGE-057
+static void test_radio_is_excluded_until_the_systemcore_package_is_there(void) {
+  g_package_installed = false;
+  connect();
+  TEST_ASSERT_EQUAL_STRING("Pre-Match FMS Swerve Field Alerts Overview System Factory",
+                           page_keys().c_str());
+  request("Radio");
+  TEST_ASSERT_EQUAL_STRING("Pre-Match", active());
+
+  g_package_installed = true;  // the standing request is honored
+  poll();
+  TEST_ASSERT_EQUAL_STRING(kAllBuiltins, page_keys().c_str());
+  TEST_ASSERT_EQUAL_STRING("Radio", active());
+
+  g_package_installed = false;
+  poll();
+  TEST_ASSERT_EQUAL_STRING("Pre-Match", active());
+
+  exclude({"FMS"});  // the robot's list adds to it
+  TEST_ASSERT_EQUAL_STRING("Pre-Match Swerve Field Alerts Overview System Factory",
+                           page_keys().c_str());
+}
+
 static void test_excluding_releases_the_left_pages_subscriptions(void) {
   connect();
   const size_t on_default = nt4_subscriptions_count();
@@ -374,6 +405,7 @@ int main(void) {
   RUN_TEST(test_a_value_that_is_not_a_string_array_excludes_nothing);
   RUN_TEST(test_all_built_ins_can_be_excluded_once_a_custom_page_exists);
   RUN_TEST(test_leaving_diagnostics_does_not_return_to_a_page_excluded_meanwhile);
+  RUN_TEST(test_radio_is_excluded_until_the_systemcore_package_is_there);
   RUN_TEST(test_excluding_releases_the_left_pages_subscriptions);
   return UNITY_END();
 }

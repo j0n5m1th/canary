@@ -19,6 +19,7 @@ constexpr uint32_t kPollEveryMs = 15000;
 constexpr uint32_t kRequestTimeoutMs = 3000;
 constexpr size_t kBodyMax = 512;  // the package's whole body is about 330 bytes
 
+bool s_installed = false;
 char s_body[kBodyMax];
 size_t s_body_len = 0;
 
@@ -34,6 +35,7 @@ void apply(Verdict verdict, const char *version) {
   if (verdict == Verdict::kUnknown) {
     return;
   }
+  s_installed = verdict == Verdict::kInstalled;
   pkg_alert_t alert;
   pkg_version_alert(verdict == Verdict::kInstalled ? version : nullptr, firmware_version(), &alert);
   systemcore_diag_set_package_alert(alert.active, alert.level, alert.text);
@@ -117,9 +119,14 @@ HttpPoller s_poller(&kClient);
 }  // namespace
 
 void pkg_version_client_init() {
+  s_installed = false;
   s_poller.init();
 }
 
 void pkg_version_client_poll() {
   s_poller.poll();
+}
+
+bool pkg_version_client_package_installed() {
+  return s_installed;
 }

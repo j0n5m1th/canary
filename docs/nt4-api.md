@@ -125,6 +125,9 @@ Names you can list: `Pre-Match`, `FMS`, `Swerve`, `Field`, `Alerts`, `Radio`, `O
 publishing those, or set `hidden`), cameras, `diagnostics`, `Connecting` and `SafeAreaCalib`. At
 most 16 names are read, and a name over 31 bytes is ignored.
 
+`Radio` is also excluded, whatever the list says, while the [Canary Systemcore
+package](user-guide.md#radio) is not installed.
+
 An excluded page:
 
 - is left out of swiping, the page indicator and `/Canary/Status/PageKeys`;

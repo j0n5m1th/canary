@@ -24,6 +24,7 @@
 #include "nt4/nt4_topics.h"
 #include "camera/camera_pages.h"
 #include "pages/excluded_pages_feed.h"
+#include "pkg_version/pkg_version_client.h"
 #include "pages/page_loader.h"
 #include "pages/page_manager.h"
 #include "widgets/page_modal.h"
@@ -481,3 +482,8 @@ void swipe(Swipe dir, int32_t distance_px, uint32_t duration_ms) {
 }
 
 }  // namespace sim
+
+// The simulated board is on a Systemcore with the Canary package, so every built-in page is there.
+bool pkg_version_client_package_installed() {
+  return true;
+}

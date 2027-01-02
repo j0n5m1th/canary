@@ -40,6 +40,9 @@ Keep `## [Unreleased]` as the first section, even when it is empty.
   reach the radio, and the rest of the robot network, with nothing else to set up. Removing the
   package removes the firewall rules.
 
+- The Radio page shows only when the Systemcore package is installed, since the board cannot reach
+  the radio without it. This includes a robot set up with the radio forwarding script alone.
+
 ### Changed
 
 - The page-builder version alert is named `page-builder-version.<Device ID>`.

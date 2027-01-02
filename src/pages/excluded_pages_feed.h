@@ -7,7 +7,8 @@
 // Board has none of its own. Names that are not a built-in page's, and hidden pages' (diagnostics,
 // Connecting, SafeAreaCalib), are ignored; no value, or one that is not a string[], excludes none.
 // Nothing is stored: the Robot program publishes it (ADR 0003). The page manager holds the
-// topic's permanent subscription. Flash-resident: a generation check per main-loop iteration.
+// topic's permanent subscription. Radio is excluded as well while the Systemcore package is not
+// installed (pkg_version/pkg_version_client.h). Flash-resident.
 
 // Call once at boot, before the main loop decodes anything: tells the NT4 decoder to keep every entry of the list (other
 // string[] topics keep only their "mjpg:" ones).

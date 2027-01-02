@@ -110,6 +110,7 @@ Conventions:
 | PAGE-054 | A readout widget shows as many rows as fit | The widget behind `fault_counts`, `imu_attitude`, `imu_motion`, `net_wlan0`, `net_eth0`, `can_fps`, `robot_info` and `mc_banks` is a title over label / value rows. [more](behavior-detail.md#page-054) | `test_lv_readout_layout`, `test_lv_readout` |
 | PAGE-055 | The swerve library is detected at runtime | While a page that names a swerve source role (`Swerve`, `Field`) is on screen, the board holds a subscription to each library's module-states topic (CTRE, YAGSL, AdvantageKit); the first to receive a fresh value, after a short settle, becomes the source the page reads, the search is released and the page is rebuilt if it was built on another. Until then, and after an NT4 disconnect, CTRE's topics are read. | `test_swerve_source`, `test_swerve_page` |
 | PAGE-056 | The robot can exclude built-in pages | A built-in page named in `/Canary/ExcludedPages` is not swipeable, listed or selectable, and is left at once if on screen; `Pre-Match` stays while there is nothing else to show. [more](behavior-detail.md#page-056) | `test_excluded_pages`, `test_swipe_tiers`, `test_active_page_decision` |
+| PAGE-057 | Radio needs the Systemcore package | `Radio` is excluded until the package check finds the package, and again when a check finds it gone; the robot's list cannot bring it back. A check that settles nothing, or a dropped link, changes nothing. | `test_excluded_pages`, `test_pkg_version_client` |
 
 ## 3a. Connecting splash and device status
 
